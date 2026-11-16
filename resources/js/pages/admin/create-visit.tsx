@@ -4,8 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AdminLayout from '@/layouts/admin-layout';
-import { type SharedData } from '@/types';
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft, ClipboardPlus, Plus, Trash2 } from 'lucide-react';
 import { type FormEventHandler, useMemo } from 'react';
 
@@ -79,8 +78,6 @@ const selectClass =
 // ---------------------------------------------------------------------------
 
 export default function AdminCreateVisit({ owners, veterinarians }: Props) {
-    const { flash } = usePage<SharedData>().props;
-
     const { data, setData, post, processing, errors } = useForm<FormValues>({
         owner_id: '',
         pet_id: '',

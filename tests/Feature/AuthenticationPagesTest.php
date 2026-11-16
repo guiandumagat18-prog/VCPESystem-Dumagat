@@ -22,9 +22,9 @@ class AuthenticationPagesTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->component('auth/register'));
     }
 
-    public function test_homepage_redirects_to_the_dashboard(): void
+    public function test_homepage_is_accessible_to_guests(): void
     {
-        $this->get('/')->assertRedirect(route('dashboard'));
+        $this->get('/')->assertOk();
     }
 
     public function test_guests_are_redirected_to_login_from_the_pet_directory(): void
