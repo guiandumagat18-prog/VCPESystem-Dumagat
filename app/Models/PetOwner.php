@@ -6,7 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class PetOwner extends Model
 {
-    protected $fillable = ['name', 'phone'];
+    protected $fillable = ['user_id', 'name', 'phone'];
+
+    public function user()
+    {
+        return $this->belongsTo(\App\Models\User::class);
+    }
 
     public function pets()
     {
