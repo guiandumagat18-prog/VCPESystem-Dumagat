@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\MedicalVisit;
-use App\Models\Pet;
 use App\Models\PetOwner;
 use App\Models\User;
 use App\Models\Veterinarian;
@@ -19,20 +18,20 @@ class DashboardTest extends TestCase
     // User dashboard (is_admin = false)
     // -----------------------------------------------------------------------
 
-    public function test_user_dashboard_renders_with_pets_and_visits(): void
+    public function test_user_dashboard_renders_the_users_pets_and_recent_visits(): void
     {
-        $user  = User::factory()->create(['is_admin' => false]);
+        $user = User::factory()->create(['is_admin' => false]);
         $owner = PetOwner::create(['user_id' => $user->id, 'name' => $user->name, 'phone' => null]);
-        $pet   = $owner->pets()->create(['name' => 'Mochi', 'species' => 'Dog', 'breed' => 'Shih Tzu']);
+        $pet = $owner->pets()->create(['name' => 'Mochi', 'species' => 'Dog', 'breed' => 'Shih Tzu']);
 
-        $veterinarian = Veterinarian::create(['name' => 'Dr. Reyes']);
+        $veterinarian = Veterinarian::create(['vet_doctor_name' => 'Dr. Reyes']);
         $visit = MedicalVisit::create([
-            'pet_id'           => $pet->id,
-            'veterinarian_id'  => $veterinarian->id,
+            'pet_id' => $pet->id,
+            'veterinarian_id' => $veterinarian->id,
             'examination_date' => '2026-11-02',
-            'diagnosis'        => 'Routine checkup',
-            'procedure_cost'   => 500,
-            'payment_status'   => 'paid',
+            'diagnosis' => 'Routine checkup',
+            'procedure_cost' => 500,
+            'payment_status' => 'paid',
         ]);
 
         $this->actingAs($user)
@@ -51,8 +50,6 @@ class DashboardTest extends TestCase
     public function test_user_dashboard_shows_empty_state_when_no_pets_exist(): void
     {
         $user = User::factory()->create(['is_admin' => false]);
-        // Ensure a PetOwner record exists but has no pets
-        PetOwner::create(['user_id' => $user->id, 'name' => $user->name, 'phone' => null]);
 
         $this->actingAs($user)
             ->get(route('dashboard'))
@@ -63,23 +60,45 @@ class DashboardTest extends TestCase
                 ->has('recentVisits', 0));
     }
 
-    public function test_user_dashboard_only_shows_own_pets(): void
+    public function test_user_dashboard_does_not_show_pets_or_visits_from_unlinked_owners(): void
     {
-        $user  = User::factory()->create(['is_admin' => false]);
-        $owner = PetOwner::create(['user_id' => $user->id, 'name' => $user->name, 'phone' => null]);
-        $owner->pets()->create(['name' => 'Mochi', 'species' => 'Dog']);
+        $user = User::factory()->create(['is_admin' => false]);
+        $owner = PetOwner::create(['name' => 'Unlinked Owner', 'phone' => null]);
+        $pet = $owner->pets()->create(['name' => 'Stranger', 'species' => 'Cat']);
+        $veterinarian = Veterinarian::create(['vet_doctor_name' => 'Dr. Reyes']);
 
-        // Another owner's pet — must NOT appear on this user's dashboard
-        $otherOwner = PetOwner::create(['name' => 'Other Person', 'phone' => null]);
-        $otherOwner->pets()->create(['name' => 'Stranger', 'species' => 'Cat']);
+        $olderVisit = MedicalVisit::create([
+            'pet_id' => $pet->id,
+            'veterinarian_id' => $veterinarian->id,
+            'examination_date' => '2026-11-02',
+            'diagnosis' => 'Routine checkup',
+            'procedure_cost' => 500,
+            'payment_status' => 'paid',
+        ]);
+        $sameDateVisit = MedicalVisit::create([
+            'pet_id' => $pet->id,
+            'veterinarian_id' => $veterinarian->id,
+            'examination_date' => '2026-11-02',
+            'diagnosis' => 'Follow-up',
+            'procedure_cost' => 250,
+            'payment_status' => 'pending',
+        ]);
+        $newestVisit = MedicalVisit::create([
+            'pet_id' => $pet->id,
+            'veterinarian_id' => $veterinarian->id,
+            'examination_date' => '2026-11-03',
+            'diagnosis' => 'Vaccination',
+            'procedure_cost' => 100,
+            'payment_status' => 'paid',
+        ]);
 
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('user/dashboard')
-                ->has('pets', 1)
-                ->where('pets.0.name', 'Mochi'));
+                ->has('pets', 0)
+                ->has('recentVisits', 0));
     }
 
     // -----------------------------------------------------------------------
@@ -93,5 +112,34 @@ class DashboardTest extends TestCase
         $this->actingAs($admin)
             ->get(route('dashboard'))
             ->assertRedirect(route('admin.dashboard'));
+    }
+
+    public function test_admin_dashboard_shows_recent_visit_owner_pet_diagnosis_and_cost(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $owner = PetOwner::create(['name' => 'Jamie Rivera', 'phone' => '09171234567']);
+        $pet = $owner->pets()->create(['name' => 'Mochi', 'species' => 'Dog']);
+        $veterinarian = Veterinarian::create(['vet_doctor_name' => 'Myco Ramos']);
+
+        MedicalVisit::create([
+            'pet_id' => $pet->id,
+            'veterinarian_id' => $veterinarian->id,
+            'examination_date' => '2026-11-02',
+            'diagnosis' => 'Routine checkup',
+            'procedure_cost' => 750,
+            'payment_status' => 'pending',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/dashboard')
+                ->where('stats.total_revenue', 0)
+                ->has('recentVisits', 1)
+                ->where('recentVisits.0.pet.name', 'Mochi')
+                ->where('recentVisits.0.owner.name', 'Jamie Rivera')
+                ->where('recentVisits.0.diagnosis', 'Routine checkup')
+                ->where('recentVisits.0.procedure_cost', '750.00'));
     }
 }

@@ -54,7 +54,6 @@ interface FormValues {
     examination_date: string;
     diagnosis: string;
     procedure_cost: string;
-    payment_status: 'pending' | 'paid' | 'cancelled';
     treatments: TreatmentRow[];
 }
 
@@ -85,7 +84,6 @@ export default function AdminCreateVisit({ owners, veterinarians }: Props) {
         examination_date: today(),
         diagnosis: '',
         procedure_cost: '0',
-        payment_status: 'pending',
         treatments: [],
     });
 
@@ -274,14 +272,15 @@ export default function AdminCreateVisit({ owners, veterinarians }: Props) {
                                 <InputError message={errors.diagnosis} />
                             </div>
 
-                            {/* ── Cost + Payment status ── */}
-                            <div className="grid gap-5 sm:grid-cols-2">
+                            {/* ── Cost ── */}
+                            <div className="grid gap-5">
                                 <div className="grid gap-2">
                                     <Label htmlFor="procedure_cost">Procedure cost (₱)</Label>
                                     <Input
                                         id="procedure_cost"
                                         type="number"
                                         min="0"
+                                        max="99999999.99"
                                         step="0.01"
                                         value={data.procedure_cost}
                                         onChange={(e) => setData('procedure_cost', e.target.value)}
@@ -294,25 +293,6 @@ export default function AdminCreateVisit({ owners, veterinarians }: Props) {
                                         </p>
                                     )}
                                     <InputError message={errors.procedure_cost} />
-                                </div>
-
-                                <div className="grid gap-2">
-                                    <Label htmlFor="payment_status">Payment status</Label>
-                                    <select
-                                        id="payment_status"
-                                        className={selectClass}
-                                        value={data.payment_status}
-                                        onChange={(e) =>
-                                            setData('payment_status', e.target.value as FormValues['payment_status'])
-                                        }
-                                        aria-invalid={Boolean(errors.payment_status)}
-                                        required
-                                    >
-                                        <option value="pending">Pending</option>
-                                        <option value="paid">Paid</option>
-                                        <option value="cancelled">Cancelled</option>
-                                    </select>
-                                    <InputError message={errors.payment_status} />
                                 </div>
                             </div>
 
@@ -355,6 +335,7 @@ export default function AdminCreateVisit({ owners, veterinarians }: Props) {
                                                 id={`treatment-cost-${index}`}
                                                 type="number"
                                                 min="0"
+                                                max="99999999.99"
                                                 step="0.01"
                                                 value={treatment.cost}
                                                 onChange={(e) => updateTreatment(index, 'cost', e.target.value)}

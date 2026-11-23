@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import AdminLayout from '@/layouts/admin-layout';
 import { type SharedData } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/react';
-import { CalendarDays, CheckCircle2, ClipboardList, DollarSign, PawPrint, Plus, Stethoscope, Users } from 'lucide-react';
+import { Ban, CalendarDays, Check, CheckCircle2, ClipboardList, DollarSign, PawPrint, Plus, Stethoscope, Users } from 'lucide-react';
 
 // ---------------------------------------------------------------------------
 // TypeScript interfaces for props from AdminDashboardController
@@ -150,13 +150,12 @@ export default function AdminDashboard({ stats, recentVisits }: Props) {
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Date</TableHead>
-                                    <TableHead>Pet</TableHead>
-                                    <TableHead className="hidden sm:table-cell">Owner</TableHead>
+                                    <TableHead>Pet, owner &amp; diagnosis</TableHead>
                                     <TableHead className="hidden md:table-cell">Veterinarian</TableHead>
-                                    <TableHead className="hidden lg:table-cell">Diagnosis</TableHead>
                                     <TableHead className="hidden md:table-cell text-center">Treatments</TableHead>
                                     <TableHead>Payment</TableHead>
                                     <TableHead className="text-right">Cost</TableHead>
+                                    <TableHead>Update payment</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -167,20 +166,20 @@ export default function AdminDashboard({ stats, recentVisits }: Props) {
                                                 <CalendarDays className="text-muted-foreground mr-1 inline size-4" aria-hidden="true" />
                                                 {formatDate(visit.examination_date)}
                                             </TableCell>
-                                            <TableCell>
-                                                <div className="font-medium">{visit.pet.name}</div>
-                                                <div className="text-muted-foreground text-xs">{visit.pet.species}</div>
-                                            </TableCell>
-                                            <TableCell className="hidden sm:table-cell">
-                                                <div>{visit.owner.name}</div>
+                                            <TableCell className="min-w-52">
+                                                <div className="font-medium">
+                                                    {visit.pet.name}
+                                                    <span className="text-muted-foreground ml-1 text-xs">({visit.pet.species})</span>
+                                                </div>
+                                                <div className="text-muted-foreground text-xs">Owner: {visit.owner.name}</div>
                                                 {visit.owner.phone && (
                                                     <div className="text-muted-foreground text-xs">{visit.owner.phone}</div>
                                                 )}
+                                                <div className="mt-1 whitespace-normal text-sm">
+                                                    <span className="font-medium">Diagnosis:</span> {visit.diagnosis}
+                                                </div>
                                             </TableCell>
                                             <TableCell className="hidden md:table-cell">{visit.veterinarian.name}</TableCell>
-                                            <TableCell className="hidden max-w-xs truncate lg:table-cell">
-                                                {visit.diagnosis}
-                                            </TableCell>
                                             <TableCell className="hidden md:table-cell text-center text-sm">
                                                 {visit.treatments_count}
                                             </TableCell>
@@ -192,11 +191,41 @@ export default function AdminDashboard({ stats, recentVisits }: Props) {
                                             <TableCell className="text-right whitespace-nowrap">
                                                 {formatCurrency(visit.procedure_cost)}
                                             </TableCell>
+                                            <TableCell>
+                                                {visit.payment_status === 'pending' ? (
+                                                    <div className="flex flex-wrap gap-2">
+                                                        <Button size="sm" asChild>
+                                                            <Link
+                                                                href={route('admin.visits.payment-status', visit.id)}
+                                                                method="patch"
+                                                                data={{ payment_status: 'paid' }}
+                                                                as="button"
+                                                            >
+                                                                <Check aria-hidden="true" />
+                                                                Paid
+                                                            </Link>
+                                                        </Button>
+                                                        <Button size="sm" variant="destructive" asChild>
+                                                            <Link
+                                                                href={route('admin.visits.payment-status', visit.id)}
+                                                                method="patch"
+                                                                data={{ payment_status: 'cancelled' }}
+                                                                as="button"
+                                                            >
+                                                                <Ban aria-hidden="true" />
+                                                                Cancel
+                                                            </Link>
+                                                        </Button>
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-muted-foreground text-sm">Final</span>
+                                                )}
+                                            </TableCell>
                                         </TableRow>
                                     ))
                                 ) : (
                                     <TableRow>
-                                        <TableCell colSpan={8} className="text-muted-foreground h-24 text-center">
+                                        <TableCell colSpan={7} className="text-muted-foreground h-24 text-center">
                                             No medical visits have been recorded yet.
                                         </TableCell>
                                     </TableRow>

@@ -18,11 +18,10 @@ class StoreMedicalVisitRequest extends FormRequest
             'veterinarian_id' => ['required', 'exists:veterinarians,id'],
             'examination_date'=> ['required', 'date'],
             'diagnosis'       => ['required', 'string', 'min:5'],
-            'procedure_cost'  => ['required', 'numeric', 'min:0'],
-            'payment_status'  => ['required', 'in:pending,paid,cancelled'],
+            'procedure_cost'  => ['required', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
             'treatments'                    => ['sometimes', 'array'],
             'treatments.*.treatment_given'  => ['required_with:treatments', 'string', 'max:255'],
-            'treatments.*.cost'             => ['required_with:treatments', 'numeric', 'min:0'],
+            'treatments.*.cost'             => ['required_with:treatments', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
         ];
     }
 

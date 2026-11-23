@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\MedicalVisit;
 use App\Models\Pet;
 use App\Models\PetOwner;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class DomainService
@@ -30,10 +31,10 @@ class DomainService
 
     public function createOwner(array $data): PetOwner
     {
-        $data['name']  = $this->sanitizeText($data['name']);
+        $data['name'] = $this->sanitizeText($data['name']);
         $data['phone'] = $this->sanitizePhone($data['phone'] ?? null);
 
-        return DB::transaction(fn () => PetOwner::create($data));
+        return DB::transaction(fn() => PetOwner::create($data));
     }
 
     /* ---------------- Pet ---------------- */
@@ -41,33 +42,47 @@ class DomainService
     public function createPet(array $data): Pet
     {
         $ownerName = $this->sanitizeText($data['owner_name']);
-        unset($data['owner_name']);
+        $user = Auth::user();
 
-        $data['name']    = $this->sanitizeText($data['name']);
-        $data['species'] = $this->sanitizeText($data['species']);
-        $data['breed']   = $this->sanitizeText($data['breed'] ?? null);
+        return DB::transaction(function () use ($data, $ownerName, $user) {
+            $owner = $user?->petOwner;
 
-        return DB::transaction(function () use ($data, $ownerName) {
-            $owner = PetOwner::query()
-                ->whereRaw('LOWER(name) = ?', [mb_strtolower($ownerName)])
-                ->first();
+            if ($owner === null) {
+                $ownerQuery = PetOwner::query()
+                    ->whereRaw('LOWER(name) = ?', [mb_strtolower($ownerName)]); // Str::lower()
+
+                if ($user !== null) {
+                    $ownerQuery->where(fn ($query) => $query
+                        ->whereNull('user_id')
+                        ->orWhere('user_id', $user->id));
+                }
+
+                $owner = $ownerQuery->first();
+            }
 
             if ($owner === null) {
                 $owner = PetOwner::create([
+                    'user_id' => $user?->id,
                     'name' => $ownerName,
                     'phone' => null,
                 ]);
+            } elseif ($user !== null && $owner->user_id === null) {
+                $owner->user_id = $user->id;
+                $owner->save();
             }
 
-            $data['owner_id'] = $owner->id;
-
-            return Pet::create($data);
+            return Pet::create([
+                'owner_id' => $owner->id,
+                'name' => $this->sanitizeText($data['name']),
+                'species' => $this->sanitizeText($data['species']),
+                'breed' => $this->sanitizeText($data['breed'] ?? null),
+            ]);
         });
     }
 
     public function updatePet(Pet $pet, array $data): Pet
     {
-        if (isset($data['name']))    $data['name']    = $this->sanitizeText($data['name']);
+        if (isset($data['name'])) $data['name'] = $this->sanitizeText($data['name']);
         if (isset($data['species'])) $data['species'] = $this->sanitizeText($data['species']);
         if (array_key_exists('breed', $data)) $data['breed'] = $this->sanitizeText($data['breed']);
 
@@ -97,19 +112,17 @@ class DomainService
             $treatments = $data['treatments'] ?? [];
             unset($data['treatments']);
 
-            $data['diagnosis']      = $diagnosis;
-            $data['procedure_cost'] = $this->formatMoney($data['procedure_cost'] ?? 0);
-
+            $data['diagnosis'] = $diagnosis;
+            $data['payment_status'] = 'pending';
             $visit = MedicalVisit::create($data);
 
             foreach ($treatments as $t) {
                 $visit->treatments()->create([
                     'treatment_given' => $this->sanitizeText($t['treatment_given']),
-                    'cost'            => $this->formatMoney($t['cost'] ?? 0),
+                    'cost' => $this->formatMoney($t['cost'] ?? 0),
                 ]);
             }
 
-            // Business rule: procedure cost = sum of treatment costs when treatments exist
             if (! empty($treatments)) {
                 $visit->procedure_cost = $visit->treatments()->sum('cost');
                 $visit->save();
@@ -134,10 +147,6 @@ class DomainService
                 }
             }
 
-            if (isset($data['procedure_cost'])) {
-                $data['procedure_cost'] = $this->formatMoney($data['procedure_cost']);
-            }
-
             $visit->update($data);
 
             if ($replaceTreatments) {
@@ -146,11 +155,11 @@ class DomainService
                 foreach ($treatments as $treatment) {
                     $visit->treatments()->create([
                         'treatment_given' => $this->sanitizeText($treatment['treatment_given']),
-                        'cost' => $this->formatMoney($treatment['cost']),
+                        'cost' => $this->formatMoney($treatment['cost'] ?? 0),
                     ]);
                 }
 
-                if ($treatments !== []) {
+                if (! empty($treatments)) {
                     $visit->procedure_cost = $visit->treatments()->sum('cost');
                     $visit->save();
                 }

@@ -25,7 +25,6 @@ export default function EditVisit({
         examination_date: visit.examination_date,
         diagnosis: visit.diagnosis,
         procedure_cost: String(visit.procedure_cost),
-        payment_status: visit.payment_status,
         treatments: visit.treatments.map((treatment) => ({
             treatment_given: treatment.treatment_given,
             cost: String(treatment.cost),

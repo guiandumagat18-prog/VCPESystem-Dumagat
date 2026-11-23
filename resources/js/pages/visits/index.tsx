@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import ClinicLayout from '@/layouts/clinic-layout';
 import { type SharedData } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/react';
-import { CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Pencil, Plus } from 'lucide-react';
+import { Ban, Check, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Pencil, Plus } from 'lucide-react';
 
 interface Visit {
     id: number;
@@ -34,7 +34,7 @@ function formatCurrency(value: string): string {
 }
 
 export default function VisitsIndex({ visits }: { visits: PaginatedVisits }) {
-    const { flash } = usePage<SharedData>().props;
+    const { flash, isAdmin } = usePage<SharedData>().props;
 
     return (
         <ClinicLayout>
@@ -93,12 +93,47 @@ export default function VisitsIndex({ visits }: { visits: PaginatedVisits }) {
                                             <TableCell className="hidden md:table-cell">{visit.veterinarian}</TableCell>
                                             <TableCell className="hidden max-w-xs truncate lg:table-cell">{visit.diagnosis}</TableCell>
                                             <TableCell>
-                                                <Badge variant={visit.payment_status === 'paid' ? 'default' : 'secondary'} className="capitalize">
+                                                <Badge
+                                                    variant={
+                                                        visit.payment_status === 'paid'
+                                                            ? 'default'
+                                                            : visit.payment_status === 'cancelled'
+                                                              ? 'destructive'
+                                                              : 'secondary'
+                                                    }
+                                                    className="capitalize"
+                                                >
                                                     {visit.payment_status}
                                                 </Badge>
                                             </TableCell>
                                             <TableCell className="text-right whitespace-nowrap">{formatCurrency(visit.procedure_cost)}</TableCell>
                                             <TableCell className="text-right">
+                                                {isAdmin && visit.payment_status === 'pending' && (
+                                                    <div className="mb-2 flex justify-end gap-2">
+                                                        <Button size="sm" asChild>
+                                                            <Link
+                                                                href={route('admin.visits.payment-status', visit.id)}
+                                                                method="patch"
+                                                                data={{ payment_status: 'paid' }}
+                                                                as="button"
+                                                            >
+                                                                <Check aria-hidden="true" />
+                                                                Paid
+                                                            </Link>
+                                                        </Button>
+                                                        <Button size="sm" variant="destructive" asChild>
+                                                            <Link
+                                                                href={route('admin.visits.payment-status', visit.id)}
+                                                                method="patch"
+                                                                data={{ payment_status: 'cancelled' }}
+                                                                as="button"
+                                                            >
+                                                                <Ban aria-hidden="true" />
+                                                                Cancel
+                                                            </Link>
+                                                        </Button>
+                                                    </div>
+                                                )}
                                                 <Button variant="ghost" size="icon" asChild>
                                                     <Link href={route('visits.edit', visit.id)} aria-label={`Edit visit for ${visit.pet.name}`}>
                                                         <Pencil aria-hidden="true" />

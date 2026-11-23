@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class MedicalVisit extends Model
 {
+    use HasFactory;
+
     protected $fillable = [
         'pet_id',
         'veterinarian_id',
@@ -17,7 +20,7 @@ class MedicalVisit extends Model
 
     protected $casts = [
         'examination_date' => 'date',
-        'procedure_cost'   => 'decimal:2',
+        'procedure_cost' => 'decimal:2',
     ];
 
     public function pet()
@@ -27,7 +30,7 @@ class MedicalVisit extends Model
 
     public function veterinarian()
     {
-        return $this->belongsTo(Veterinarian::class);
+        return $this->belongsTo(Veterinarian::class, 'veterinarian_id');
     }
 
     public function treatments()

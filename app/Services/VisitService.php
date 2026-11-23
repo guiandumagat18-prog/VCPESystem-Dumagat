@@ -37,7 +37,7 @@ class VisitService
      */
     private function assertPetOwnership(int $petId, int $ownerId): Pet
     {
-        $pet = Pet::with('owner')->findOrFail($petId);
+        $pet = Pet::with('owner')->findOrFail($petId); // sala need further optimization
 
         if ((int) $pet->owner_id !== $ownerId) {
             throw new \InvalidArgumentException(
@@ -92,6 +92,7 @@ class VisitService
             unset($data['treatments'], $data['owner_id'], $data['treatments_submitted']);
 
             $data['procedure_cost'] = $this->asMoney($data['procedure_cost'] ?? 0);
+            $data['payment_status'] = 'pending';
 
             $visit = MedicalVisit::create($data);
 
@@ -108,7 +109,7 @@ class VisitService
                 $visit->save();
             }
 
-            return $visit->load('pet.owner', 'veterinarian', 'treatments');
+            return $visit->load('pet.owner', 'veterinarian', 'treatments'); // sala need further optimization
         });
     }
 

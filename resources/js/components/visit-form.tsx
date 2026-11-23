@@ -28,7 +28,6 @@ export type VisitFormValues = {
     examination_date: string;
     diagnosis: string;
     procedure_cost: string;
-    payment_status: 'pending' | 'paid' | 'cancelled';
     treatments: VisitTreatment[];
     treatments_submitted: boolean;
 };
@@ -58,7 +57,6 @@ export default function VisitForm({ pets, veterinarians, initialValues, visitId 
             examination_date: today(),
             diagnosis: '',
             procedure_cost: '0',
-            payment_status: 'pending',
             treatments: [],
             treatments_submitted: false,
         },
@@ -142,22 +140,6 @@ export default function VisitForm({ pets, veterinarians, initialValues, visitId 
                     <InputError message={errors.examination_date} />
                 </div>
 
-                <div className="grid gap-2">
-                    <Label htmlFor="payment_status">Payment status</Label>
-                    <select
-                        id="payment_status"
-                        className={fieldClassName}
-                        value={data.payment_status}
-                        onChange={(event) => setData('payment_status', event.target.value as VisitFormValues['payment_status'])}
-                        aria-invalid={Boolean(errors.payment_status)}
-                        required
-                    >
-                        <option value="pending">Pending</option>
-                        <option value="paid">Paid</option>
-                        <option value="cancelled">Cancelled</option>
-                    </select>
-                    <InputError message={errors.payment_status} />
-                </div>
             </div>
 
             <div className="grid gap-2">
@@ -180,6 +162,7 @@ export default function VisitForm({ pets, veterinarians, initialValues, visitId 
                     id="procedure_cost"
                     type="number"
                     min="0"
+                    max="99999999.99"
                     step="0.01"
                     value={data.procedure_cost}
                     onChange={(event) => setData('procedure_cost', event.target.value)}
@@ -232,6 +215,7 @@ export default function VisitForm({ pets, veterinarians, initialValues, visitId 
                                 id={`treatment-cost-${index}`}
                                 type="number"
                                 min="0"
+                                max="99999999.99"
                                 step="0.01"
                                 value={treatment.cost}
                                 onChange={(event) => updateTreatment(index, 'cost', event.target.value)}

@@ -33,6 +33,8 @@ Route::prefix('admin')
         Route::get('/dashboard', AdminDashboardController::class)->name('dashboard');
         Route::get('/visits/create', [AdminVisitController::class, 'create'])->name('visits.create');
         Route::post('/visits', [AdminVisitController::class, 'store'])->name('visits.store');
+        Route::patch('/visits/{visit}/payment-status', [AdminVisitController::class, 'updatePaymentStatus'])
+            ->name('visits.payment-status');
     });
 
 require __DIR__.'/auth.php';

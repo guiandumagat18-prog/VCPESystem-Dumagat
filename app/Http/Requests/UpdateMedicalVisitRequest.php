@@ -18,12 +18,11 @@ class UpdateMedicalVisitRequest extends FormRequest
             'veterinarian_id' => ['sometimes', 'exists:veterinarians,id'],
             'examination_date'=> ['sometimes', 'date'],
             'diagnosis'       => ['sometimes', 'string', 'min:5'],
-            'procedure_cost'  => ['sometimes', 'numeric', 'min:0'],
-            'payment_status'  => ['sometimes', 'in:pending,paid,cancelled'],
+            'procedure_cost'  => ['sometimes', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
             'treatments_submitted' => ['sometimes', 'boolean'],
             'treatments' => ['sometimes', 'array'],
             'treatments.*.treatment_given' => ['required', 'string', 'max:255'],
-            'treatments.*.cost' => ['required', 'numeric', 'min:0'],
+            'treatments.*.cost' => ['required', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
         ];
     }
 

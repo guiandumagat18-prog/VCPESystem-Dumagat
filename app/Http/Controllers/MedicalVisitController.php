@@ -31,7 +31,7 @@ class MedicalVisitController extends Controller
                     'name' => $visit->pet->name,
                     'owner' => $visit->pet->owner?->name,
                 ],
-                'veterinarian' => $visit->veterinarian->name,
+                'veterinarian' => $visit->veterinarian->vet_doctor_name,
             ]);
 
         return Inertia::render('visits/index', compact('visits'));
@@ -41,7 +41,7 @@ class MedicalVisitController extends Controller
     {
         return Inertia::render('visits/create', [
             'pets' => Pet::with('owner')->orderBy('name')->get(['id', 'owner_id', 'name']),
-            'veterinarians' => Veterinarian::orderBy('name')->get(['id', 'name']),
+            'veterinarians' => Veterinarian::orderBy('vet_doctor_name')->get(['id', 'vet_doctor_name as name']),
         ]);
     }
 
@@ -54,13 +54,14 @@ class MedicalVisitController extends Controller
                 'treatments' => $visit->treatments()->get(['id', 'treatment_given', 'cost']),
             ],
             'pets' => Pet::with('owner')->orderBy('name')->get(['id', 'owner_id', 'name']),
-            'veterinarians' => Veterinarian::orderBy('name')->get(['id', 'name']),
+            'veterinarians' => Veterinarian::orderBy('vet_doctor_name')->get(['id', 'vet_doctor_name as name']),
         ]);
     }
 
     public function store(StoreMedicalVisitRequest $request)
     {
         $this->service->createVisit($request->validated());
+
         return redirect()->route('visits.index')->with('success', 'Visit recorded successfully.');
     }
 
@@ -68,6 +69,7 @@ class MedicalVisitController extends Controller
     public function update(UpdateMedicalVisitRequest $request, MedicalVisit $visit)
     {
         $this->service->updateVisit($visit, $request->validated());
+
         return redirect()->route('visits.index')->with('success', 'Visit updated successfully.');
     }
 }

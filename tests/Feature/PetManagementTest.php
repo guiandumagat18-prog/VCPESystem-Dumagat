@@ -67,9 +67,9 @@ class PetManagementTest extends TestCase
 
     public function test_pet_form_creates_a_new_owner_from_the_entered_name(): void
     {
-        $this->actingAs(User::factory()->create());
+        $user = User::factory()->create();
 
-        $this->post('/pets', [
+        $this->actingAs($user)->post('/pets', [
             'owner_name' => 'Taylor Reed',
             'name' => 'Poppy',
             'species' => 'Cat',
@@ -77,6 +77,7 @@ class PetManagementTest extends TestCase
         ])->assertRedirect(route('pets.index'));
 
         $this->assertDatabaseHas('pet_owners', [
+            'user_id' => $user->id,
             'name' => 'Taylor Reed',
             'phone' => null,
         ]);
@@ -87,6 +88,27 @@ class PetManagementTest extends TestCase
         $this->assertDatabaseHas('pets', [
             'owner_id' => PetOwner::where('name', 'Taylor Reed')->value('id'),
             'name' => 'Poppy',
+        ]);
+    }
+
+    public function test_pet_form_links_an_existing_unlinked_owner_to_the_authenticated_user(): void
+    {
+        $user = User::factory()->create();
+        $owner = PetOwner::create(['name' => $user->name, 'phone' => null]);
+
+        $this->actingAs($user)->post('/pets', [
+            'owner_name' => $user->name,
+            'name' => 'Milo',
+            'species' => 'Dog',
+        ])->assertRedirect(route('pets.index'));
+
+        $this->assertDatabaseHas('pet_owners', [
+            'id' => $owner->id,
+            'user_id' => $user->id,
+        ]);
+        $this->assertDatabaseHas('pets', [
+            'owner_id' => $owner->id,
+            'name' => 'Milo',
         ]);
     }
 
