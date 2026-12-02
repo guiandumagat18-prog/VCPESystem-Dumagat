@@ -5,8 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import ClinicLayout from '@/layouts/clinic-layout';
 import { type SharedData } from '@/types';
-import { Head, Link, usePage } from '@inertiajs/react';
-import { CheckCircle2, ChevronLeft, ChevronRight, Pencil, Plus } from 'lucide-react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { CheckCircle2, ChevronLeft, ChevronRight, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 
 interface PetOwner {
     name: string;
@@ -32,8 +32,8 @@ interface PaginatedPets {
     next_page_url: string | null;
 }
 
-export default function PetsIndex({ pets }: { pets: PaginatedPets }) {
-    const { flash } = usePage<SharedData>().props;
+export default function PetsIndex({ pets, filters }: { pets: PaginatedPets; filters: { search: string } }) {
+    const { flash, isAdmin } = usePage<SharedData>().props;
 
     return (
         <ClinicLayout>
@@ -67,6 +67,24 @@ export default function PetsIndex({ pets }: { pets: PaginatedPets }) {
                             {pets.total} {pets.total === 1 ? 'pet' : 'pets'} registered
                         </CardDescription>
                     </CardHeader>
+                    <form method="get" action={route('pets.index')} className="flex flex-col gap-3 border-y px-6 py-4 sm:flex-row">
+                        <input
+                            name="search"
+                            defaultValue={filters.search}
+                            placeholder="Search pet name, species, or breed"
+                            aria-label="Search your pets"
+                            className="bg-background h-10 flex-1 rounded-md border px-3 text-sm"
+                        />
+                        <div className="flex gap-2">
+                            <Button type="submit">
+                                <Search aria-hidden="true" />
+                                Search
+                            </Button>
+                            <Button variant="outline" asChild>
+                                <Link href={route('pets.index')}>Clear</Link>
+                            </Button>
+                        </div>
+                    </form>
                     <CardContent>
                         <Table>
                             <TableHeader>
@@ -97,6 +115,24 @@ export default function PetsIndex({ pets }: { pets: PaginatedPets }) {
                                                         <Pencil aria-hidden="true" />
                                                     </Link>
                                                 </Button>
+                                                {isAdmin && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        aria-label={`Delete ${pet.name}`}
+                                                        onClick={() =>
+                                                            router.delete(route('pets.destroy', pet.id), {
+                                                                onBefore: () =>
+                                                                    window.confirm(
+                                                                        `Delete ${pet.name}? Its medical visits and treatments will also be deleted.`,
+                                                                    ),
+                                                            })
+                                                        }
+                                                    >
+                                                        <Trash2 aria-hidden="true" />
+                                                    </Button>
+                                                )}
                                             </TableCell>
                                         </TableRow>
                                     ))

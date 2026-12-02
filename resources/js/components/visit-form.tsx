@@ -19,6 +19,7 @@ export interface VisitVeterinarianOption {
 
 export type VisitTreatment = {
     treatment_given: string;
+    description: string;
     cost: string;
 };
 
@@ -49,39 +50,85 @@ function today(): string {
     return `${now.getFullYear()}-${month}-${day}`;
 }
 
+export function calculateProcedureCost(treatments: ReadonlyArray<{ cost: string }>): string | null {
+    let totalCents = 0;
+
+    for (const treatment of treatments) {
+        const input = treatment.cost.trim();
+        if (input === '') continue;
+        if (!/^(?:\d{1,8}(?:\.\d{0,2})?|\.\d{1,2})$/.test(input)) return null;
+
+        const cost = Number(input);
+        if (!Number.isFinite(cost) || cost < 0 || cost > 99_999_999.99) return null;
+
+        totalCents += Math.round(cost * 100);
+    }
+
+    return (totalCents / 100).toFixed(2);
+}
+
+export function calculateTotalCost(procedureCost: string, treatments: ReadonlyArray<{ cost: string }>): string | null {
+    const fee = calculateProcedureCost([{ cost: procedureCost }]);
+    const treatmentTotal = calculateProcedureCost(treatments);
+    if (fee === null || treatmentTotal === null) return null;
+
+    return ((Math.round(Number(fee) * 100) + Math.round(Number(treatmentTotal) * 100)) / 100).toFixed(2);
+}
+
+export function formatProcedureCost(cost: string | null): string {
+    if (cost === null) return 'Invalid amount';
+
+    return Number(cost).toLocaleString('en-PH', {
+        style: 'currency',
+        currency: 'PHP',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+}
+
 export default function VisitForm({ pets, veterinarians, initialValues, visitId }: VisitFormProps) {
     const { data, setData, post, put, processing, errors } = useForm<VisitFormValues>(
-        initialValues ?? {
-            pet_id: '',
-            veterinarian_id: '',
-            examination_date: today(),
-            diagnosis: '',
-            procedure_cost: '0',
-            treatments: [],
-            treatments_submitted: false,
-        },
+        initialValues
+            ? { ...initialValues }
+            : {
+                  pet_id: '',
+                  veterinarian_id: '',
+                  examination_date: today(),
+                  diagnosis: '',
+                  procedure_cost: '0.00',
+                  treatments: [],
+                  treatments_submitted: false,
+              },
     );
     const errorFor = (field: string) => Object.entries(errors).find(([key]) => key === field)?.[1];
+    const treatmentTotal = calculateProcedureCost(data.treatments);
+    const totalCost = calculateTotalCost(data.procedure_cost, data.treatments);
 
     const submit: FormEventHandler = (event) => {
         event.preventDefault();
         if (visitId === undefined) {
-            post(route('visits.store'));
+            post(route('admin.visits.store'));
             return;
         }
 
-        put(route('visits.update', visitId));
+        put(route('admin.visits.update', visitId));
+    };
+
+    const setTreatments = (treatments: VisitTreatment[]) => {
+        setData((previous) => ({
+            ...previous,
+            treatments,
+            treatments_submitted: true,
+        }));
     };
 
     const updateTreatment = (index: number, field: keyof VisitTreatment, value: string) => {
-        setData(
-            'treatments',
-            data.treatments.map((treatment, treatmentIndex) => (treatmentIndex === index ? { ...treatment, [field]: value } : treatment)),
-        );
+        setTreatments(data.treatments.map((treatment, treatmentIndex) => (treatmentIndex === index ? { ...treatment, [field]: value } : treatment)));
     };
 
     return (
         <form onSubmit={submit} className="space-y-5">
+            <InputError message={errorFor('general')} />
             <div className="grid gap-5 sm:grid-cols-2">
                 <div className="grid gap-2">
                     <Label htmlFor="pet_id">Pet</Label>
@@ -139,7 +186,6 @@ export default function VisitForm({ pets, veterinarians, initialValues, visitId 
                     />
                     <InputError message={errors.examination_date} />
                 </div>
-
             </div>
 
             <div className="grid gap-2">
@@ -156,38 +202,45 @@ export default function VisitForm({ pets, veterinarians, initialValues, visitId 
                 <InputError message={errors.diagnosis} />
             </div>
 
-            <div className="grid gap-2 sm:max-w-xs">
-                <Label htmlFor="procedure_cost">Procedure cost</Label>
-                <Input
-                    id="procedure_cost"
-                    type="number"
-                    min="0"
-                    max="99999999.99"
-                    step="0.01"
-                    value={data.procedure_cost}
-                    onChange={(event) => setData('procedure_cost', event.target.value)}
-                    aria-invalid={Boolean(errors.procedure_cost)}
-                    required
-                />
-                <InputError message={errors.procedure_cost} />
-                {data.treatments.length > 0 && (
-                    <p className="text-muted-foreground text-xs">The total will be calculated from the treatment costs when saved.</p>
-                )}
+            <div className="grid gap-5 sm:grid-cols-2">
+                <div className="grid gap-2">
+                    <Label htmlFor="procedure_cost">Procedure cost (examination fee)</Label>
+                    <Input
+                        id="procedure_cost"
+                        type="number"
+                        min="0"
+                        max="99999999.99"
+                        step="0.01"
+                        value={data.procedure_cost}
+                        onChange={(event) => setData('procedure_cost', event.target.value)}
+                        aria-invalid={Boolean(errors.procedure_cost) || calculateProcedureCost([{ cost: data.procedure_cost }]) === null}
+                        required
+                    />
+                    <InputError message={errors.procedure_cost} />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="total_cost">Total cost</Label>
+                    <Input id="total_cost" value={formatProcedureCost(totalCost)} readOnly aria-readonly="true" />
+                    <p className="text-muted-foreground text-xs">Examination fee plus all treatment costs.</p>
+                    {totalCost === null && (
+                        <p className="text-destructive text-xs">Enter valid non-negative costs with no more than two decimal places.</p>
+                    )}
+                </div>
+                <p className="text-muted-foreground text-sm sm:col-span-2">Treatment subtotal: {formatProcedureCost(treatmentTotal)}</p>
             </div>
 
             <div className="space-y-3 border-t pt-5">
                 <div className="flex items-center justify-between gap-3">
                     <div>
                         <h3 className="font-medium">Treatments</h3>
-                        <p className="text-muted-foreground text-sm">Optional itemized treatments and costs.</p>
+                        <p className="text-muted-foreground text-sm">Optional itemized treatments. Each treatment cost is added to the total.</p>
                     </div>
                     <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={() => {
-                            setData('treatments_submitted', true);
-                            setData('treatments', [...data.treatments, { treatment_given: '', cost: '0' }]);
+                            setTreatments([...data.treatments, { treatment_given: '', description: '', cost: '0.00' }]);
                         }}
                     >
                         <Plus aria-hidden="true" />
@@ -196,9 +249,9 @@ export default function VisitForm({ pets, veterinarians, initialValues, visitId 
                 </div>
 
                 {data.treatments.map((treatment, index) => (
-                    <div key={index} className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
+                    <div key={index} className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[1fr_1fr_12rem_auto] sm:items-end">
                         <div className="grid gap-2">
-                            <Label htmlFor={`treatment-${index}`}>Treatment</Label>
+                            <Label htmlFor={`treatment-${index}`}>Treatment name</Label>
                             <Input
                                 id={`treatment-${index}`}
                                 value={treatment.treatment_given}
@@ -208,6 +261,17 @@ export default function VisitForm({ pets, veterinarians, initialValues, visitId 
                                 required
                             />
                             <InputError message={errorFor(`treatments.${index}.treatment_given`)} />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor={`treatment-description-${index}`}>Description</Label>
+                            <Input
+                                id={`treatment-description-${index}`}
+                                value={treatment.description}
+                                onChange={(event) => updateTreatment(index, 'description', event.target.value)}
+                                aria-invalid={Boolean(errorFor(`treatments.${index}.description`))}
+                                maxLength={1000}
+                            />
+                            <InputError message={errorFor(`treatments.${index}.description`)} />
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor={`treatment-cost-${index}`}>Cost</Label>
@@ -220,7 +284,6 @@ export default function VisitForm({ pets, veterinarians, initialValues, visitId 
                                 value={treatment.cost}
                                 onChange={(event) => updateTreatment(index, 'cost', event.target.value)}
                                 aria-invalid={Boolean(errorFor(`treatments.${index}.cost`))}
-                                required
                             />
                             <InputError message={errorFor(`treatments.${index}.cost`)} />
                         </div>
@@ -230,11 +293,7 @@ export default function VisitForm({ pets, veterinarians, initialValues, visitId 
                             size="icon"
                             aria-label={`Remove treatment ${index + 1}`}
                             onClick={() => {
-                                setData('treatments_submitted', true);
-                                setData(
-                                    'treatments',
-                                    data.treatments.filter((_, treatmentIndex) => treatmentIndex !== index),
-                                );
+                                setTreatments(data.treatments.filter((_, treatmentIndex) => treatmentIndex !== index));
                             }}
                         >
                             <Trash2 aria-hidden="true" />
@@ -247,7 +306,7 @@ export default function VisitForm({ pets, veterinarians, initialValues, visitId 
                 <Button type="button" variant="outline" asChild>
                     <a href={route('visits.index')}>Cancel</a>
                 </Button>
-                <Button type="submit" disabled={processing || pets.length === 0 || veterinarians.length === 0}>
+                <Button type="submit" disabled={processing || pets.length === 0 || veterinarians.length === 0 || totalCost === null}>
                     {processing ? 'Saving…' : visitId === undefined ? 'Record visit' : 'Save changes'}
                 </Button>
             </div>

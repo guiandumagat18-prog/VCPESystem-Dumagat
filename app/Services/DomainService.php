@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\DB;
 
 class DomainService
 {
+    public function __construct(private VisitService $visitService) {}
+
     /* ---------------- Sanitizers ---------------- */
 
     private function sanitizeText(?string $value): ?string
@@ -22,11 +24,6 @@ class DomainService
         return $value === null ? null : preg_replace('/[^0-9+]/', '', trim($value));
     }
 
-    private function formatMoney($value): float
-    {
-        return round((float) $value, 2);
-    }
-
     /* ---------------- Pet Owner ---------------- */
 
     public function createOwner(array $data): PetOwner
@@ -34,18 +31,20 @@ class DomainService
         $data['name'] = $this->sanitizeText($data['name']);
         $data['phone'] = $this->sanitizePhone($data['phone'] ?? null);
 
-        return DB::transaction(fn() => PetOwner::create($data));
+        return DB::transaction(fn () => PetOwner::create($data));
     }
 
     /* ---------------- Pet ---------------- */
 
     public function createPet(array $data): Pet
     {
-        $ownerName = $this->sanitizeText($data['owner_name']);
         $user = Auth::user();
+        $ownerName = $this->sanitizeText($data['owner_name'] ?? $user?->name ?? '');
 
         return DB::transaction(function () use ($data, $ownerName, $user) {
-            $owner = $user?->petOwner;
+            $owner = $user?->is_admin && isset($data['owner_id'])
+                ? PetOwner::findOrFail($data['owner_id'])
+                : $user?->petOwner;
 
             if ($owner === null) {
                 $ownerQuery = PetOwner::query()
@@ -82,12 +81,19 @@ class DomainService
 
     public function updatePet(Pet $pet, array $data): Pet
     {
-        if (isset($data['name'])) $data['name'] = $this->sanitizeText($data['name']);
-        if (isset($data['species'])) $data['species'] = $this->sanitizeText($data['species']);
-        if (array_key_exists('breed', $data)) $data['breed'] = $this->sanitizeText($data['breed']);
+        if (isset($data['name'])) {
+            $data['name'] = $this->sanitizeText($data['name']);
+        }
+        if (isset($data['species'])) {
+            $data['species'] = $this->sanitizeText($data['species']);
+        }
+        if (array_key_exists('breed', $data)) {
+            $data['breed'] = $this->sanitizeText($data['breed']);
+        }
 
         return DB::transaction(function () use ($pet, $data) {
             $pet->update($data);
+
             return $pet->fresh();
         });
     }
@@ -96,76 +102,11 @@ class DomainService
 
     public function createVisit(array $data): MedicalVisit
     {
-        return DB::transaction(function () use ($data) {
-            // Business rule: confirm pet ownership
-            $pet = Pet::with('owner')->findOrFail($data['pet_id']);
-            if (! $pet->owner) {
-                throw new \RuntimeException('Pet has no registered owner; cannot create visit.');
-            }
-
-            // Business rule: no visit without diagnosis
-            $diagnosis = $this->sanitizeText($data['diagnosis'] ?? '');
-            if ($diagnosis === '') {
-                throw new \InvalidArgumentException('Diagnosis notes are required.');
-            }
-
-            $treatments = $data['treatments'] ?? [];
-            unset($data['treatments']);
-
-            $data['diagnosis'] = $diagnosis;
-            $data['payment_status'] = 'pending';
-            $visit = MedicalVisit::create($data);
-
-            foreach ($treatments as $t) {
-                $visit->treatments()->create([
-                    'treatment_given' => $this->sanitizeText($t['treatment_given']),
-                    'cost' => $this->formatMoney($t['cost'] ?? 0),
-                ]);
-            }
-
-            if (! empty($treatments)) {
-                $visit->procedure_cost = $visit->treatments()->sum('cost');
-                $visit->save();
-            }
-
-            return $visit->load('pet.owner', 'veterinarian', 'treatments');
-        });
+        return $this->visitService->createVisit($data);
     }
 
     public function updateVisit(MedicalVisit $visit, array $data): MedicalVisit
     {
-        return DB::transaction(function () use ($visit, $data) {
-            $replaceTreatments = (bool) ($data['treatments_submitted'] ?? false);
-            unset($data['treatments_submitted']);
-            $treatments = $data['treatments'] ?? [];
-            unset($data['treatments']);
-
-            if (isset($data['diagnosis'])) {
-                $data['diagnosis'] = $this->sanitizeText($data['diagnosis']);
-                if ($data['diagnosis'] === '') {
-                    throw new \InvalidArgumentException('Diagnosis notes cannot be empty.');
-                }
-            }
-
-            $visit->update($data);
-
-            if ($replaceTreatments) {
-                $visit->treatments()->delete();
-
-                foreach ($treatments as $treatment) {
-                    $visit->treatments()->create([
-                        'treatment_given' => $this->sanitizeText($treatment['treatment_given']),
-                        'cost' => $this->formatMoney($treatment['cost'] ?? 0),
-                    ]);
-                }
-
-                if (! empty($treatments)) {
-                    $visit->procedure_cost = $visit->treatments()->sum('cost');
-                    $visit->save();
-                }
-            }
-
-            return $visit->fresh()->load('pet.owner', 'veterinarian', 'treatments');
-        });
+        return $this->visitService->updateVisit($visit, $data);
     }
 }

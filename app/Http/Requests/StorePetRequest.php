@@ -14,18 +14,18 @@ class StorePetRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'owner_name' => ['required', 'string', 'max:100'],
-            'name'     => ['required', 'string', 'max:100'],
-            'species'  => ['required', 'string', 'max:50'],
-            'breed'    => ['nullable', 'string', 'max:100'],
+            'owner_id' => [$this->user()->is_admin ? 'required' : 'nullable', 'integer', 'exists:pet_owners,id'],
+            'owner_name' => ['sometimes', 'string', 'max:100'],
+            'name' => ['required', 'string', 'max:100'],
+            'species' => ['required', 'string', 'max:50'],
+            'breed' => ['nullable', 'string', 'max:100'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'owner_name.required' => 'Please enter the owner name.',
-            'species.required'  => 'Please specify the pet species.',
+            'species.required' => 'Please specify the pet species.',
         ];
     }
 }

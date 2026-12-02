@@ -1,3 +1,4 @@
+
 <?php
 
 use Illuminate\Database\Migrations\Migration;
@@ -10,11 +11,15 @@ return new class extends Migration
     {
         Schema::create('treatments', function (Blueprint $table) {
             $table->id();
+
             $table->foreignId('visit_id')
-                  ->constrained('medical_visits')
-                  ->onDelete('cascade');
+                ->constrained('medical_visits')
+                ->onDelete('cascade');
+
             $table->string('treatment_given', 255);
+            $table->text('description')->nullable();
             $table->decimal('cost', 10, 2)->default(0);
+
             $table->timestamps();
         });
     }

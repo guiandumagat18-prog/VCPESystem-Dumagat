@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\MedicalVisit;
 use App\Models\PetOwner;
+use App\Models\Treatment;
 use App\Models\User;
 use App\Models\Veterinarian;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -33,6 +34,12 @@ class DashboardTest extends TestCase
             'procedure_cost' => 500,
             'payment_status' => 'paid',
         ]);
+        Treatment::create([
+            'visit_id' => $visit->id,
+            'treatment_given' => 'Vaccination',
+            'description' => 'Annual booster',
+            'cost' => 125,
+        ]);
 
         $this->actingAs($user)
             ->get(route('dashboard'))
@@ -44,7 +51,11 @@ class DashboardTest extends TestCase
                 ->where('pets.0.name', 'Mochi')
                 ->has('recentVisits', 1)
                 ->where('recentVisits.0.pet_name', 'Mochi')
-                ->where('recentVisits.0.veterinarian', 'Dr. Reyes'));
+                ->where('recentVisits.0.procedure_cost', '500.00')
+                ->where('recentVisits.0.total_cost', '625.00')
+                ->where('recentVisits.0.veterinarian', 'Dr. Reyes')
+                ->where('recentVisits.0.treatments.0.name', 'Vaccination')
+                ->where('recentVisits.0.treatments.0.description', 'Annual booster'));
     }
 
     public function test_user_dashboard_shows_empty_state_when_no_pets_exist(): void
@@ -121,13 +132,18 @@ class DashboardTest extends TestCase
         $pet = $owner->pets()->create(['name' => 'Mochi', 'species' => 'Dog']);
         $veterinarian = Veterinarian::create(['vet_doctor_name' => 'Myco Ramos']);
 
-        MedicalVisit::create([
+        $visit = MedicalVisit::create([
             'pet_id' => $pet->id,
             'veterinarian_id' => $veterinarian->id,
             'examination_date' => '2026-11-02',
             'diagnosis' => 'Routine checkup',
             'procedure_cost' => 750,
             'payment_status' => 'pending',
+        ]);
+        Treatment::create([
+            'visit_id' => $visit->id,
+            'treatment_given' => 'Vaccine',
+            'cost' => 100,
         ]);
 
         $this->actingAs($admin)
@@ -140,6 +156,8 @@ class DashboardTest extends TestCase
                 ->where('recentVisits.0.pet.name', 'Mochi')
                 ->where('recentVisits.0.owner.name', 'Jamie Rivera')
                 ->where('recentVisits.0.diagnosis', 'Routine checkup')
-                ->where('recentVisits.0.procedure_cost', '750.00'));
+                ->where('recentVisits.0.procedure_cost', '750.00')
+                ->where('recentVisits.0.total_cost', '850.00')
+                ->where('recentVisits.0.treatments.0.cost', '100.00'));
     }
 }

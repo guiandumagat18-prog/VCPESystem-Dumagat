@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import AdminLayout from '@/layouts/admin-layout';
 import { type SharedData } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/react';
-import { Ban, CalendarDays, Check, CheckCircle2, ClipboardList, DollarSign, PawPrint, Plus, Stethoscope, Users } from 'lucide-react';
+import { CalendarDays, Check, CheckCircle2, ClipboardList, DollarSign, PawPrint, Pencil, Plus, Stethoscope, Users } from 'lucide-react';
 
 // ---------------------------------------------------------------------------
 // TypeScript interfaces for props from AdminDashboardController
@@ -25,7 +25,9 @@ export interface AdminRecentVisit {
     examination_date: string;
     diagnosis: string;
     procedure_cost: string;
+    total_cost: string;
     payment_status: 'pending' | 'paid' | 'cancelled';
+    paid_at: string | null;
     pet: {
         name: string;
         species: string;
@@ -37,7 +39,7 @@ export interface AdminRecentVisit {
     veterinarian: {
         name: string;
     };
-    treatments_count: number;
+    treatments: { name: string; description: string | null; cost: string }[];
 }
 
 interface Props {
@@ -58,11 +60,16 @@ function formatDate(value: string): string {
 }
 
 function formatCurrency(value: string | number): string {
-    return Number(value).toLocaleString('en-PH', { style: 'currency', currency: 'PHP' });
+    return Number(value).toLocaleString('en-PH', {
+        style: 'currency',
+        currency: 'PHP',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
 }
 
-function paymentBadgeVariant(status: AdminRecentVisit['payment_status']): 'default' | 'secondary' | 'destructive' {
-    if (status === 'paid') return 'default';
+function paymentBadgeVariant(status: AdminRecentVisit['payment_status']): 'success' | 'secondary' | 'destructive' {
+    if (status === 'paid') return 'success';
     if (status === 'cancelled') return 'destructive';
     return 'secondary';
 }
@@ -78,7 +85,13 @@ const STAT_CARDS = [
         key: 'total_revenue' as const,
         label: 'Total revenue',
         icon: DollarSign,
-        format: (v: number) => v.toLocaleString('en-PH', { style: 'currency', currency: 'PHP' }),
+        format: (v: number) =>
+            v.toLocaleString('en-PH', {
+                style: 'currency',
+                currency: 'PHP',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+            }),
     },
     { key: 'total_owners' as const, label: 'Pet owners', icon: Users, format: (v: number) => v.toLocaleString() },
     { key: 'total_vets' as const, label: 'Veterinarians', icon: Stethoscope, format: (v: number) => v.toLocaleString() },
@@ -152,10 +165,11 @@ export default function AdminDashboard({ stats, recentVisits }: Props) {
                                     <TableHead>Date</TableHead>
                                     <TableHead>Pet, owner &amp; diagnosis</TableHead>
                                     <TableHead className="hidden md:table-cell">Veterinarian</TableHead>
-                                    <TableHead className="hidden md:table-cell text-center">Treatments</TableHead>
+                                    <TableHead className="hidden md:table-cell">Treatments</TableHead>
                                     <TableHead>Payment</TableHead>
-                                    <TableHead className="text-right">Cost</TableHead>
-                                    <TableHead>Update payment</TableHead>
+                                    <TableHead className="text-right">Procedure fee</TableHead>
+                                    <TableHead className="text-right">Total</TableHead>
+                                    <TableHead>Actions</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -172,60 +186,78 @@ export default function AdminDashboard({ stats, recentVisits }: Props) {
                                                     <span className="text-muted-foreground ml-1 text-xs">({visit.pet.species})</span>
                                                 </div>
                                                 <div className="text-muted-foreground text-xs">Owner: {visit.owner.name}</div>
-                                                {visit.owner.phone && (
-                                                    <div className="text-muted-foreground text-xs">{visit.owner.phone}</div>
-                                                )}
-                                                <div className="mt-1 whitespace-normal text-sm">
+                                                {visit.owner.phone && <div className="text-muted-foreground text-xs">{visit.owner.phone}</div>}
+                                                <div className="mt-1 text-sm whitespace-normal">
                                                     <span className="font-medium">Diagnosis:</span> {visit.diagnosis}
                                                 </div>
                                             </TableCell>
                                             <TableCell className="hidden md:table-cell">{visit.veterinarian.name}</TableCell>
-                                            <TableCell className="hidden md:table-cell text-center text-sm">
-                                                {visit.treatments_count}
+                                            <TableCell className="hidden min-w-48 md:table-cell">
+                                                {visit.treatments.length > 0 ? (
+                                                    <ul className="space-y-1 text-xs">
+                                                        {visit.treatments.map((treatment, index) => (
+                                                            <li key={`${visit.id}-${index}`}>
+                                                                <span className="font-medium">{treatment.name}</span>
+                                                                <span className="text-muted-foreground"> · {formatCurrency(treatment.cost)}</span>
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                ) : (
+                                                    <span className="text-muted-foreground text-xs">No treatments</span>
+                                                )}
                                             </TableCell>
                                             <TableCell>
                                                 <Badge variant={paymentBadgeVariant(visit.payment_status)} className="capitalize">
                                                     {visit.payment_status}
                                                 </Badge>
+                                                {visit.paid_at && <div className="text-muted-foreground mt-1 text-xs">Paid {visit.paid_at}</div>}
                                             </TableCell>
-                                            <TableCell className="text-right whitespace-nowrap">
-                                                {formatCurrency(visit.procedure_cost)}
+                                            <TableCell className="text-right whitespace-nowrap">{formatCurrency(visit.procedure_cost)}</TableCell>
+                                            <TableCell className="text-right font-semibold whitespace-nowrap">
+                                                {formatCurrency(visit.total_cost)}
                                             </TableCell>
-                                            <TableCell>
-                                                {visit.payment_status === 'pending' ? (
-                                                    <div className="flex flex-wrap gap-2">
-                                                        <Button size="sm" asChild>
+                                            <TableCell className="whitespace-nowrap">
+                                                <div className="flex min-w-max flex-nowrap items-center gap-2">
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        className="border-border bg-muted text-foreground hover:bg-secondary hover:text-secondary-foreground h-9 rounded-md px-3 transition-colors duration-200"
+                                                        asChild
+                                                    >
+                                                        <Link href={route('admin.visits.edit', visit.id)}>
+                                                            <Pencil className="size-4" aria-hidden="true" />
+                                                            Edit
+                                                        </Link>
+                                                    </Button>
+                                                    <Button variant="outline" size="sm" asChild>
+                                                        <Link href={route('visits.show', visit.id)}>Details</Link>
+                                                    </Button>
+                                                    {visit.payment_status === 'pending' ? (
+                                                        <Button
+                                                            size="sm"
+                                                            className="bg-success text-success-foreground hover:bg-success/90 h-9 rounded-md px-3 transition-colors duration-200"
+                                                            asChild
+                                                        >
                                                             <Link
                                                                 href={route('admin.visits.payment-status', visit.id)}
                                                                 method="patch"
                                                                 data={{ payment_status: 'paid' }}
                                                                 as="button"
                                                             >
-                                                                <Check aria-hidden="true" />
-                                                                Paid
+                                                                <Check className="size-4" aria-hidden="true" />
+                                                                Mark paid
                                                             </Link>
                                                         </Button>
-                                                        <Button size="sm" variant="destructive" asChild>
-                                                            <Link
-                                                                href={route('admin.visits.payment-status', visit.id)}
-                                                                method="patch"
-                                                                data={{ payment_status: 'cancelled' }}
-                                                                as="button"
-                                                            >
-                                                                <Ban aria-hidden="true" />
-                                                                Cancel
-                                                            </Link>
-                                                        </Button>
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-muted-foreground text-sm">Final</span>
-                                                )}
+                                                    ) : (
+                                                        <span className="text-muted-foreground text-sm">Final</span>
+                                                    )}
+                                                </div>
                                             </TableCell>
                                         </TableRow>
                                     ))
                                 ) : (
                                     <TableRow>
-                                        <TableCell colSpan={7} className="text-muted-foreground h-24 text-center">
+                                        <TableCell colSpan={8} className="text-muted-foreground h-24 text-center">
                                             No medical visits have been recorded yet.
                                         </TableCell>
                                     </TableRow>

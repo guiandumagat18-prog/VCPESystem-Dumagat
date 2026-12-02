@@ -3,7 +3,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { calculateProcedureCost, calculateTotalCost, formatProcedureCost } from '@/components/visit-form';
 import AdminLayout from '@/layouts/admin-layout';
+import { type FormDataConvertible } from '@inertiajs/core';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft, ClipboardPlus, Plus, Trash2 } from 'lucide-react';
 import { type FormEventHandler, useMemo } from 'react';
@@ -42,12 +44,13 @@ interface Props {
 // Form value shape
 // ---------------------------------------------------------------------------
 
-interface TreatmentRow {
+interface TreatmentRow extends Record<string, FormDataConvertible> {
     treatment_given: string;
+    description: string;
     cost: string;
 }
 
-interface FormValues {
+interface FormValues extends Record<string, FormDataConvertible> {
     owner_id: string;
     pet_id: string;
     veterinarian_id: string;
@@ -83,7 +86,7 @@ export default function AdminCreateVisit({ owners, veterinarians }: Props) {
         veterinarian_id: '',
         examination_date: today(),
         diagnosis: '',
-        procedure_cost: '0',
+        procedure_cost: '0.00',
         treatments: [],
     });
 
@@ -100,20 +103,19 @@ export default function AdminCreateVisit({ owners, veterinarians }: Props) {
     };
 
     // Treatment helpers
-    const addTreatment = () =>
-        setData('treatments', [...data.treatments, { treatment_given: '', cost: '0' }]);
+    const setTreatments = (treatments: TreatmentRow[]) => {
+        setData((previous) => ({
+            ...previous,
+            treatments,
+        }));
+    };
 
-    const removeTreatment = (index: number) =>
-        setData(
-            'treatments',
-            data.treatments.filter((_, i) => i !== index),
-        );
+    const addTreatment = () => setTreatments([...data.treatments, { treatment_given: '', description: '', cost: '0.00' }]);
+
+    const removeTreatment = (index: number) => setTreatments(data.treatments.filter((_, i) => i !== index));
 
     const updateTreatment = (index: number, field: keyof TreatmentRow, value: string) =>
-        setData(
-            'treatments',
-            data.treatments.map((t, i) => (i === index ? { ...t, [field]: value } : t)),
-        );
+        setTreatments(data.treatments.map((t, i) => (i === index ? { ...t, [field]: value } : t)));
 
     // Error helper for nested treatment fields
     const treatmentError = (index: number, field: keyof TreatmentRow): string | undefined =>
@@ -126,6 +128,8 @@ export default function AdminCreateVisit({ owners, veterinarians }: Props) {
 
     const noPets = availablePets.length === 0 && data.owner_id !== '';
     const noVets = veterinarians.length === 0;
+    const treatmentTotal = calculateProcedureCost(data.treatments);
+    const totalCost = calculateTotalCost(data.procedure_cost, data.treatments);
 
     return (
         <AdminLayout>
@@ -146,15 +150,13 @@ export default function AdminCreateVisit({ owners, veterinarians }: Props) {
                             <ClipboardPlus className="size-5" aria-hidden="true" />
                         </div>
                         <CardTitle>Record a medical visit</CardTitle>
-                        <CardDescription>
-                            Select the owner first — the pet dropdown will populate automatically.
-                        </CardDescription>
+                        <CardDescription>Select the owner first — the pet dropdown will populate automatically.</CardDescription>
                     </CardHeader>
 
                     <CardContent>
                         {/* General (server-side business-rule) error */}
                         {errors.general && (
-                            <div className="mb-4 rounded-md border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                            <div className="border-destructive bg-destructive/10 text-destructive mb-4 rounded-md border px-4 py-3 text-sm">
                                 {errors.general}
                             </div>
                         )}
@@ -208,11 +210,7 @@ export default function AdminCreateVisit({ owners, veterinarians }: Props) {
                                             </option>
                                         ))}
                                     </select>
-                                    {noPets && (
-                                        <p className="text-muted-foreground text-xs">
-                                            This owner has no pets registered yet.
-                                        </p>
-                                    )}
+                                    {noPets && <p className="text-muted-foreground text-xs">This owner has no pets registered yet.</p>}
                                     <InputError message={errors.pet_id} />
                                 </div>
                             </div>
@@ -272,10 +270,10 @@ export default function AdminCreateVisit({ owners, veterinarians }: Props) {
                                 <InputError message={errors.diagnosis} />
                             </div>
 
-                            {/* ── Cost ── */}
-                            <div className="grid gap-5">
+                            {/* ── Examination fee and total ── */}
+                            <div className="grid gap-5 sm:grid-cols-2">
                                 <div className="grid gap-2">
-                                    <Label htmlFor="procedure_cost">Procedure cost (₱)</Label>
+                                    <Label htmlFor="procedure_cost">Procedure cost / examination fee (₱)</Label>
                                     <Input
                                         id="procedure_cost"
                                         type="number"
@@ -284,16 +282,26 @@ export default function AdminCreateVisit({ owners, veterinarians }: Props) {
                                         step="0.01"
                                         value={data.procedure_cost}
                                         onChange={(e) => setData('procedure_cost', e.target.value)}
-                                        aria-invalid={Boolean(errors.procedure_cost)}
+                                        aria-invalid={
+                                            Boolean(errors.procedure_cost) || calculateProcedureCost([{ cost: data.procedure_cost }]) === null
+                                        }
                                         required
                                     />
-                                    {data.treatments.length > 0 && (
-                                        <p className="text-muted-foreground text-xs">
-                                            Will be replaced by the sum of treatment costs when saved.
-                                        </p>
-                                    )}
                                     <InputError message={errors.procedure_cost} />
                                 </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="total_cost">Total cost (₱)</Label>
+                                    <Input id="total_cost" value={formatProcedureCost(totalCost)} readOnly aria-readonly="true" />
+                                    <p className="text-muted-foreground text-xs">Examination fee plus all treatment costs.</p>
+                                    {totalCost === null && (
+                                        <p className="text-destructive text-xs">
+                                            Enter valid non-negative costs with no more than two decimal places.
+                                        </p>
+                                    )}
+                                </div>
+                                <p className="text-muted-foreground text-sm sm:col-span-2">
+                                    Treatment subtotal: {formatProcedureCost(treatmentTotal)}
+                                </p>
                             </div>
 
                             {/* ── Treatments (dynamic) ── */}
@@ -302,7 +310,7 @@ export default function AdminCreateVisit({ owners, veterinarians }: Props) {
                                     <div>
                                         <h3 className="font-medium">Treatments</h3>
                                         <p className="text-muted-foreground text-sm">
-                                            Optional itemised treatments. Costs will sum into the total.
+                                            Optional itemised treatments. Each treatment cost adds to the total.
                                         </p>
                                     </div>
                                     <Button type="button" variant="outline" size="sm" onClick={addTreatment}>
@@ -312,12 +320,9 @@ export default function AdminCreateVisit({ owners, veterinarians }: Props) {
                                 </div>
 
                                 {data.treatments.map((treatment, index) => (
-                                    <div
-                                        key={index}
-                                        className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
-                                    >
+                                    <div key={index} className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[1fr_1fr_12rem_auto] sm:items-end">
                                         <div className="grid gap-2">
-                                            <Label htmlFor={`treatment-${index}`}>Treatment description</Label>
+                                            <Label htmlFor={`treatment-${index}`}>Treatment name</Label>
                                             <Input
                                                 id={`treatment-${index}`}
                                                 value={treatment.treatment_given}
@@ -330,6 +335,17 @@ export default function AdminCreateVisit({ owners, veterinarians }: Props) {
                                             <InputError message={treatmentError(index, 'treatment_given')} />
                                         </div>
                                         <div className="grid gap-2">
+                                            <Label htmlFor={`treatment-description-${index}`}>Description</Label>
+                                            <Input
+                                                id={`treatment-description-${index}`}
+                                                value={treatment.description}
+                                                onChange={(e) => updateTreatment(index, 'description', e.target.value)}
+                                                aria-invalid={Boolean(treatmentError(index, 'description'))}
+                                                maxLength={1000}
+                                            />
+                                            <InputError message={treatmentError(index, 'description')} />
+                                        </div>
+                                        <div className="grid gap-2">
                                             <Label htmlFor={`treatment-cost-${index}`}>Cost (₱)</Label>
                                             <Input
                                                 id={`treatment-cost-${index}`}
@@ -340,7 +356,6 @@ export default function AdminCreateVisit({ owners, veterinarians }: Props) {
                                                 value={treatment.cost}
                                                 onChange={(e) => updateTreatment(index, 'cost', e.target.value)}
                                                 aria-invalid={Boolean(treatmentError(index, 'cost'))}
-                                                required
                                             />
                                             <InputError message={treatmentError(index, 'cost')} />
                                         </div>
@@ -362,18 +377,13 @@ export default function AdminCreateVisit({ owners, veterinarians }: Props) {
                                 <Button type="button" variant="outline" asChild>
                                     <Link href={route('admin.dashboard')}>Cancel</Link>
                                 </Button>
-                                <Button
-                                    type="submit"
-                                    disabled={processing || noVets || !data.owner_id || !data.pet_id}
-                                >
+                                <Button type="submit" disabled={processing || noVets || !data.owner_id || !data.pet_id || totalCost === null}>
                                     {processing ? 'Saving…' : 'Record visit'}
                                 </Button>
                             </div>
 
                             {noVets && (
-                                <p className="text-destructive text-sm">
-                                    At least one veterinarian must be registered before recording a visit.
-                                </p>
+                                <p className="text-destructive text-sm">At least one veterinarian must be registered before recording a visit.</p>
                             )}
                         </form>
                     </CardContent>

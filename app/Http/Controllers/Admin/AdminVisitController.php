@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreMedicalVisitRequest;
+use App\Http\Requests\UpdateMedicalVisitRequest;
 use App\Models\MedicalVisit;
+use App\Models\Pet;
 use App\Models\PetOwner;
 use App\Models\Veterinarian;
 use App\Services\VisitService;
@@ -34,25 +37,10 @@ class AdminVisitController extends Controller
     /**
      * Persist the new visit through VisitService (which enforces business rules).
      */
-    public function store(Request $request)
+    public function store(StoreMedicalVisitRequest $request)
     {
-        //this mus done in ur form request class
-        $validated = $request->validate([
-            'owner_id' => ['required', 'exists:pet_owners,id'],
-            'pet_id' => ['required', 'exists:pets,id'],
-            'veterinarian_id' => ['required', 'exists:veterinarians,id'],
-            'examination_date' => ['required', 'date'],
-            'diagnosis' => ['required', 'string', 'min:5'],
-            'procedure_cost' => ['required', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
-            'treatments' => ['sometimes', 'array'],
-            'treatments.*.treatment_given' => ['required_with:treatments', 'string', 'max:255'],
-            'treatments.*.cost' => ['required_with:treatments', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
-        ], [
-            'diagnosis.required' => 'A visit cannot be saved without diagnosis notes.',
-            'diagnosis.min' => 'Diagnosis notes must be at least 5 characters.',
-            'owner_id.required' => 'Please select a pet owner.',
-            'pet_id.required' => 'Please select a pet.',
-        ]);
+        $validated = $request->validated();
+        $validated['owner_id'] ??= Pet::findOrFail($validated['pet_id'])->owner_id;
 
         try {
             $this->visitService->createVisit($validated);
@@ -65,22 +53,60 @@ class AdminVisitController extends Controller
             ->with('success', 'Medical visit recorded successfully.');
     }
 
-    public function updatePaymentStatus(Request $request, MedicalVisit $visit)
+    public function edit(MedicalVisit $visit): Response
     {
-        // this must be done in ur form request class
-        $validated = $request->validate([
-            'payment_status' => ['required', 'in:paid,cancelled'],
-        ]);
+        $visit->load('treatments');
 
-        if ($visit->payment_status !== 'pending') {
-            return back()->withErrors([
-                'payment_status' => 'Only pending visits can be marked paid or cancelled.',
-            ]);
+        return Inertia::render('admin/edit-visit', [
+            'visit' => [
+                'id' => $visit->id,
+                'pet_id' => $visit->pet_id,
+                'veterinarian_id' => $visit->veterinarian_id,
+                'examination_date' => $visit->examination_date->format('Y-m-d'),
+                'diagnosis' => $visit->diagnosis,
+                'procedure_cost' => (string) $visit->procedure_cost,
+                'total_cost' => $this->visitService->calculateTotalCost(
+                    $visit->procedure_cost,
+                    $visit->treatments->map(fn ($treatment) => ['cost' => $treatment->cost])->all(),
+                ),
+                'treatments' => $visit->treatments->map(fn ($treatment) => [
+                    'treatment_given' => $treatment->treatment_given,
+                    'description' => $treatment->description,
+                    'cost' => (string) $treatment->cost,
+                ])->values(),
+            ],
+            'pets' => Pet::with('owner')->orderBy('name')->get(['id', 'owner_id', 'name']),
+            'veterinarians' => Veterinarian::orderBy('vet_doctor_name')->get(['id', 'vet_doctor_name as name']),
+        ]);
+    }
+
+    public function update(UpdateMedicalVisitRequest $request, MedicalVisit $visit)
+    {
+        $validated = $request->validated();
+        $pet = Pet::findOrFail($validated['pet_id'] ?? $visit->pet_id);
+        $validated['owner_id'] = $pet->owner_id;
+
+        try {
+            $this->visitService->updateVisit($visit, $validated);
+        } catch (\InvalidArgumentException $exception) {
+            return back()->withErrors(['general' => $exception->getMessage()])->withInput();
         }
 
-        // this must be done n ur service class
-        $visit->update(['payment_status' => $validated['payment_status']]);
+        return redirect()->route('visits.index')->with('success', 'Medical visit updated successfully.');
+    }
 
-        return back()->with('success', 'Payment status updated successfully.');
+    public function updatePaymentStatus(Request $request, MedicalVisit $visit)
+    {
+        $request->validate([
+            'payment_status' => ['required', 'in:paid'],
+        ]);
+
+        try {
+            $this->visitService->markAsPaid($visit);
+        } catch (\InvalidArgumentException $exception) {
+            return back()->withErrors(['payment_status' => $exception->getMessage()]);
+        }
+
+        return back()->with('success', 'Payment marked as paid successfully.');
     }
 }

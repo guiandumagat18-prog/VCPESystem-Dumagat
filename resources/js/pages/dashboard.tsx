@@ -2,7 +2,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import ClinicLayout from '@/layouts/clinic-layout';
-import { Head, Link } from '@inertiajs/react';
+import { type SharedData } from '@/types';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { CalendarDays, ClipboardList, PawPrint, Plus, Stethoscope, Users } from 'lucide-react';
 
 interface DashboardStats {
@@ -35,10 +36,17 @@ function formatDate(value: string): string {
 }
 
 function formatCurrency(value: string): string {
-    return Number(value).toLocaleString('en-PH', { style: 'currency', currency: 'PHP' });
+    return Number(value).toLocaleString('en-PH', {
+        style: 'currency',
+        currency: 'PHP',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
 }
 
 export default function Dashboard({ stats, recentVisits }: { stats: DashboardStats; recentVisits: RecentVisit[] }) {
+    const { isAdmin } = usePage<SharedData>().props;
+
     return (
         <ClinicLayout>
             <Head title="Dashboard" />
@@ -48,12 +56,14 @@ export default function Dashboard({ stats, recentVisits }: { stats: DashboardSta
                         <h1 className="text-3xl font-semibold tracking-tight">Dashboard</h1>
                         <p className="text-muted-foreground text-sm">An overview of your clinic’s records.</p>
                     </div>
-                    <Button asChild>
-                        <Link href={route('visits.create')}>
-                            <Plus aria-hidden="true" />
-                            Record a visit
-                        </Link>
-                    </Button>
+                    {isAdmin && (
+                        <Button asChild>
+                            <Link href={route('admin.visits.create')}>
+                                <Plus aria-hidden="true" />
+                                Record a visit
+                            </Link>
+                        </Button>
+                    )}
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

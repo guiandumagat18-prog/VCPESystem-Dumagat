@@ -4,13 +4,20 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import ClinicLayout from '@/layouts/clinic-layout';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { type SharedData } from '@/types';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, PawPrint } from 'lucide-react';
 import { type FormEventHandler } from 'react';
 
-export default function CreatePet() {
+interface PetOwner {
+    id: number;
+    name: string;
+}
+
+export default function CreatePet({ owners }: { owners: PetOwner[] }) {
+    const { isAdmin } = usePage<SharedData>().props;
     const { data, setData, post, processing, errors } = useForm({
-        owner_name: '',
+        owner_id: '',
         name: '',
         species: '',
         breed: '',
@@ -34,27 +41,37 @@ export default function CreatePet() {
 
                 <Card>
                     <CardHeader>
-                        <div className="mb-2 flex size-10 items-center justify-center rounded-lg bg-muted">
+                        <div className="bg-muted mb-2 flex size-10 items-center justify-center rounded-lg">
                             <PawPrint className="size-5" aria-hidden="true" />
                         </div>
                         <CardTitle>Add a pet</CardTitle>
-                        <CardDescription>Enter the pet’s details and owner name.</CardDescription>
+                        <CardDescription>Register a pet to your account.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <form onSubmit={submit} className="space-y-5">
-                            <div className="grid gap-2">
-                                <Label htmlFor="owner_name">Owner name</Label>
-                                <Input
-                                    id="owner_name"
-                                    value={data.owner_name}
-                                    onChange={(event) => setData('owner_name', event.target.value)}
-                                    placeholder="Enter the owner’s name"
-                                    autoComplete="name"
-                                    aria-invalid={Boolean(errors.owner_name)}
-                                    required
-                                />
-                                <InputError message={errors.owner_name} />
-                            </div>
+                            {isAdmin && (
+                                <div className="grid gap-2">
+                                    <Label htmlFor="owner_id">Pet owner</Label>
+                                    <select
+                                        id="owner_id"
+                                        className="border-input bg-background flex h-10 w-full rounded-md border px-3 py-2 text-sm"
+                                        value={data.owner_id}
+                                        onChange={(event) => setData('owner_id', event.target.value)}
+                                        aria-invalid={Boolean(errors.owner_id)}
+                                        required
+                                    >
+                                        <option value="" disabled>
+                                            Select an owner
+                                        </option>
+                                        {owners.map((owner) => (
+                                            <option key={owner.id} value={owner.id}>
+                                                {owner.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <InputError message={errors.owner_id} />
+                                </div>
+                            )}
 
                             <div className="grid gap-2">
                                 <Label htmlFor="name">Pet name</Label>

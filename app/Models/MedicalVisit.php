@@ -16,10 +16,12 @@ class MedicalVisit extends Model
         'diagnosis',
         'procedure_cost',
         'payment_status',
+        'paid_at',
     ];
 
     protected $casts = [
         'examination_date' => 'date',
+        'paid_at' => 'date',
         'procedure_cost' => 'decimal:2',
     ];
 

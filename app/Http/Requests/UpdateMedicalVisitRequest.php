@@ -14,15 +14,16 @@ class UpdateMedicalVisitRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'pet_id'          => ['sometimes', 'exists:pets,id'],
+            'pet_id' => ['sometimes', 'exists:pets,id'],
             'veterinarian_id' => ['sometimes', 'exists:veterinarians,id'],
-            'examination_date'=> ['sometimes', 'date'],
-            'diagnosis'       => ['sometimes', 'string', 'min:5'],
-            'procedure_cost'  => ['sometimes', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
+            'examination_date' => ['sometimes', 'date'],
+            'diagnosis' => ['sometimes', 'string', 'min:5'],
+            'procedure_cost' => ['sometimes', 'required', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
             'treatments_submitted' => ['sometimes', 'boolean'],
             'treatments' => ['sometimes', 'array'],
             'treatments.*.treatment_given' => ['required', 'string', 'max:255'],
-            'treatments.*.cost' => ['required', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
+            'treatments.*.description' => ['nullable', 'string', 'max:1000'],
+            'treatments.*.cost' => ['nullable', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
         ];
     }
 

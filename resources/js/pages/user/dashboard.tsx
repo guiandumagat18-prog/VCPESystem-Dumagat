@@ -22,9 +22,12 @@ export interface UserRecentVisit {
     examination_date: string;
     diagnosis: string;
     procedure_cost: string;
+    total_cost: string;
     payment_status: 'pending' | 'paid' | 'cancelled';
+    paid_at: string | null;
     pet_name: string;
     veterinarian: string;
+    treatments: { name: string; description: string | null; cost: string }[];
 }
 
 interface Props {
@@ -46,11 +49,16 @@ function formatDate(value: string): string {
 }
 
 function formatCurrency(value: string): string {
-    return Number(value).toLocaleString('en-PH', { style: 'currency', currency: 'PHP' });
+    return Number(value).toLocaleString('en-PH', {
+        style: 'currency',
+        currency: 'PHP',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
 }
 
-function paymentVariant(status: UserRecentVisit['payment_status']): 'default' | 'secondary' | 'destructive' {
-    if (status === 'paid') return 'default';
+function paymentVariant(status: UserRecentVisit['payment_status']): 'success' | 'secondary' | 'destructive' {
+    if (status === 'paid') return 'success';
     if (status === 'cancelled') return 'destructive';
     return 'secondary';
 }
@@ -77,17 +85,12 @@ export default function UserDashboard({ userName, pets, recentVisits }: Props) {
             <Head title="My Dashboard" />
 
             <div className="space-y-8">
-
                 {/* ── Welcome banner ── */}
-                <div className="rounded-xl border bg-card px-6 py-5 shadow-sm">
+                <div className="bg-card rounded-xl border px-6 py-5 shadow-sm">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                         <div className="space-y-1">
-                            <h1 className="text-2xl font-semibold tracking-tight">
-                                Welcome back, {userName}! 👋
-                            </h1>
-                            <p className="text-muted-foreground text-sm">
-                                Here's a summary of your pets and their recent health records.
-                            </p>
+                            <h1 className="text-2xl font-semibold tracking-tight">Welcome back, {userName}! 👋</h1>
+                            <p className="text-muted-foreground text-sm">Here's a summary of your pets and their recent health records.</p>
                         </div>
                         <div className="flex gap-3">
                             <Button asChild variant="outline" size="sm">
@@ -170,9 +173,7 @@ export default function UserDashboard({ userName, pets, recentVisits }: Props) {
                                     <Stethoscope className="size-5" aria-hidden="true" />
                                     Recent Medical Visits
                                 </CardTitle>
-                                <CardDescription>
-                                    The latest health records across all your pets.
-                                </CardDescription>
+                                <CardDescription>The latest health records across all your pets.</CardDescription>
                             </div>
                             <Button variant="outline" size="sm" asChild>
                                 <Link href={route('visits.index')}>
@@ -189,8 +190,10 @@ export default function UserDashboard({ userName, pets, recentVisits }: Props) {
                                         <TableHead>Pet</TableHead>
                                         <TableHead className="hidden sm:table-cell">Veterinarian</TableHead>
                                         <TableHead className="hidden lg:table-cell">Diagnosis</TableHead>
+                                        <TableHead className="hidden lg:table-cell">Treatments</TableHead>
                                         <TableHead>Payment</TableHead>
-                                        <TableHead className="text-right">Cost</TableHead>
+                                        <TableHead className="text-right">Procedure fee</TableHead>
+                                        <TableHead className="text-right">Total</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -198,42 +201,45 @@ export default function UserDashboard({ userName, pets, recentVisits }: Props) {
                                         recentVisits.map((visit) => (
                                             <TableRow key={visit.id}>
                                                 <TableCell className="whitespace-nowrap">
-                                                    <CalendarDays
-                                                        className="text-muted-foreground mr-1.5 inline size-4"
-                                                        aria-hidden="true"
-                                                    />
+                                                    <CalendarDays className="text-muted-foreground mr-1.5 inline size-4" aria-hidden="true" />
                                                     {formatDate(visit.examination_date)}
                                                 </TableCell>
                                                 <TableCell className="font-medium">{visit.pet_name}</TableCell>
-                                                <TableCell className="hidden sm:table-cell">
-                                                    {visit.veterinarian}
-                                                </TableCell>
-                                                <TableCell className="hidden max-w-xs truncate lg:table-cell">
-                                                    {visit.diagnosis}
+                                                <TableCell className="hidden sm:table-cell">{visit.veterinarian}</TableCell>
+                                                <TableCell className="hidden max-w-xs truncate lg:table-cell">{visit.diagnosis}</TableCell>
+                                                <TableCell className="hidden lg:table-cell">
+                                                    {visit.treatments.length > 0 ? (
+                                                        <ul className="space-y-1">
+                                                            {visit.treatments.map((treatment, index) => (
+                                                                <li key={`${visit.id}-${index}`}>
+                                                                    <span className="font-medium">{treatment.name}</span>
+                                                                    {treatment.description && (
+                                                                        <span className="text-muted-foreground"> — {treatment.description}</span>
+                                                                    )}
+                                                                    <span className="text-muted-foreground"> ({formatCurrency(treatment.cost)})</span>
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                    ) : (
+                                                        <span className="text-muted-foreground">None recorded</span>
+                                                    )}
                                                 </TableCell>
                                                 <TableCell>
-                                                    <Badge
-                                                        variant={paymentVariant(visit.payment_status)}
-                                                        className="capitalize"
-                                                    >
+                                                    <Badge variant={paymentVariant(visit.payment_status)} className="capitalize">
                                                         {visit.payment_status}
                                                     </Badge>
+                                                    {visit.paid_at && <div className="text-muted-foreground mt-1 text-xs">Paid {visit.paid_at}</div>}
                                                 </TableCell>
-                                                <TableCell className="text-right whitespace-nowrap">
-                                                    {formatCurrency(visit.procedure_cost)}
+                                                <TableCell className="text-right whitespace-nowrap">{formatCurrency(visit.procedure_cost)}</TableCell>
+                                                <TableCell className="text-right font-semibold whitespace-nowrap">
+                                                    {formatCurrency(visit.total_cost)}
                                                 </TableCell>
                                             </TableRow>
                                         ))
                                     ) : (
                                         <TableRow>
-                                            <TableCell
-                                                colSpan={6}
-                                                className="text-muted-foreground h-24 text-center"
-                                            >
-                                                <ClipboardList
-                                                    className="mx-auto mb-2 size-5"
-                                                    aria-hidden="true"
-                                                />
+                                            <TableCell colSpan={8} className="text-muted-foreground h-24 text-center">
+                                                <ClipboardList className="mx-auto mb-2 size-5" aria-hidden="true" />
                                                 No medical visits recorded yet.
                                             </TableCell>
                                         </TableRow>

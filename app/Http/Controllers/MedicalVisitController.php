@@ -2,31 +2,71 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\StoreMedicalVisitRequest;
-use App\Http\Requests\UpdateMedicalVisitRequest;
 use App\Models\MedicalVisit;
-use App\Models\Pet;
-use App\Models\Veterinarian;
-use App\Services\DomainService;
+use App\Services\VisitService;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class MedicalVisitController extends Controller
 {
-    public function __construct(private DomainService $service) {}
-
-    public function index(): Response
+    public function index(Request $request, VisitService $visitService): Response
     {
-        $visits = MedicalVisit::with(['pet.owner', 'veterinarian', 'treatments'])
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+            'payment_status' => ['nullable', 'in:pending,paid,cancelled'],
+        ]);
+        $isAdmin = $request->user()->is_admin;
+        $filters = [
+            'search' => $isAdmin ? trim($validated['search'] ?? '') : '',
+            'date_from' => $validated['date_from'] ?? '',
+            'date_to' => $validated['date_to'] ?? '',
+            'payment_status' => $isAdmin ? ($validated['payment_status'] ?? '') : '',
+        ];
+
+        $query = $this->visitsFor($request);
+        if ($isAdmin && $filters['search'] !== '') {
+            $search = '%'.$filters['search'].'%';
+            $query->where(fn (Builder $builder) => $builder
+                ->whereHas('pet', fn (Builder $pet) => $pet->where('name', 'like', $search))
+                ->orWhereHas('pet.owner', fn (Builder $owner) => $owner->where('name', 'like', $search))
+                ->orWhere('diagnosis', 'like', $search)
+                ->orWhereHas('treatments', fn (Builder $treatment) => $treatment->where('treatment_given', 'like', $search)));
+        }
+        if ($filters['date_from'] !== '') {
+            $query->whereDate('examination_date', '>=', $filters['date_from']);
+        }
+        if ($filters['date_to'] !== '') {
+            $query->whereDate('examination_date', '<=', $filters['date_to']);
+        }
+        if ($isAdmin && $filters['payment_status'] !== '') {
+            $query->where('payment_status', $filters['payment_status']);
+        }
+
+        $visits = $query->with(['pet.owner', 'veterinarian', 'treatments'])
             ->latest('examination_date')
             ->latest('id')
             ->paginate(15)
+            ->withQueryString()
             ->through(fn (MedicalVisit $visit) => [
                 'id' => $visit->id,
                 'examination_date' => $visit->examination_date->format('Y-m-d'),
                 'diagnosis' => $visit->diagnosis,
                 'procedure_cost' => $visit->procedure_cost,
+                'paid_at' => $visit->paid_at?->format('Y-m-d'),
+                'total_cost' => $visitService->calculateTotalCost(
+                    $visit->procedure_cost,
+                    $visit->treatments->map(fn ($treatment) => ['cost' => $treatment->cost])->all(),
+                ),
                 'payment_status' => $visit->payment_status,
+                'treatments' => $visit->treatments->map(fn ($treatment) => [
+                    'name' => $treatment->treatment_given,
+                    'description' => $treatment->description,
+                    'cost' => (string) $treatment->cost,
+                ])->values(),
                 'pet' => [
                     'name' => $visit->pet->name,
                     'owner' => $visit->pet->owner?->name,
@@ -34,42 +74,55 @@ class MedicalVisitController extends Controller
                 'veterinarian' => $visit->veterinarian->vet_doctor_name,
             ]);
 
-        return Inertia::render('visits/index', compact('visits'));
-    }
-
-    public function create(): Response
-    {
-        return Inertia::render('visits/create', [
-            'pets' => Pet::with('owner')->orderBy('name')->get(['id', 'owner_id', 'name']),
-            'veterinarians' => Veterinarian::orderBy('vet_doctor_name')->get(['id', 'vet_doctor_name as name']),
+        return Inertia::render('visits/index', [
+            'visits' => $visits,
+            'filters' => $filters,
         ]);
     }
 
-    public function edit(MedicalVisit $visit): Response
+    public function show(Request $request, MedicalVisit $visit, VisitService $visitService): Response
     {
-        return Inertia::render('visits/edit', [
+        $visit = $this->visitsFor($request)
+            ->with(['pet.owner', 'veterinarian', 'treatments'])
+            ->whereKey($visit->id)
+            ->firstOrFail();
+
+        return Inertia::render('visits/show', [
             'visit' => [
-                ...$visit->toArray(),
+                'id' => $visit->id,
                 'examination_date' => $visit->examination_date->format('Y-m-d'),
-                'treatments' => $visit->treatments()->get(['id', 'treatment_given', 'cost']),
+                'diagnosis' => $visit->diagnosis,
+                'procedure_cost' => (string) $visit->procedure_cost,
+                'total_cost' => $visitService->calculateTotalCost(
+                    $visit->procedure_cost,
+                    $visit->treatments->map(fn ($treatment) => ['cost' => $treatment->cost])->all(),
+                ),
+                'payment_status' => $visit->payment_status,
+                'paid_at' => $visit->paid_at?->format('Y-m-d'),
+                'pet' => [
+                    'name' => $visit->pet->name,
+                    'species' => $visit->pet->species,
+                    'breed' => $visit->pet->breed,
+                    'owner' => $visit->pet->owner?->name,
+                ],
+                'veterinarian' => $visit->veterinarian->vet_doctor_name,
+                'treatments' => $visit->treatments->map(fn ($treatment) => [
+                    'name' => $treatment->treatment_given,
+                    'description' => $treatment->description,
+                    'cost' => (string) $treatment->cost,
+                ])->values(),
             ],
-            'pets' => Pet::with('owner')->orderBy('name')->get(['id', 'owner_id', 'name']),
-            'veterinarians' => Veterinarian::orderBy('vet_doctor_name')->get(['id', 'vet_doctor_name as name']),
         ]);
     }
 
-    public function store(StoreMedicalVisitRequest $request)
+    private function visitsFor(Request $request): Builder
     {
-        $this->service->createVisit($request->validated());
+        $visits = MedicalVisit::query();
 
-        return redirect()->route('visits.index')->with('success', 'Visit recorded successfully.');
-    }
+        if (! $request->user()->is_admin) {
+            $visits->whereHas('pet.owner', fn ($query) => $query->where('user_id', $request->user()->id));
+        }
 
-    // 👇 THIS IS WHERE IT GOES 👇
-    public function update(UpdateMedicalVisitRequest $request, MedicalVisit $visit)
-    {
-        $this->service->updateVisit($visit, $request->validated());
-
-        return redirect()->route('visits.index')->with('success', 'Visit updated successfully.');
+        return $visits;
     }
 }

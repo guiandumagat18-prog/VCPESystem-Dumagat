@@ -61,4 +61,35 @@ class AuthenticationPagesTest extends TestCase
 
         $this->assertAuthenticatedAs($user);
     }
+
+    public function test_authenticated_users_can_open_settings_and_update_their_name_and_password(): void
+    {
+        $user = User::factory()->create(['password' => 'CurrentPassword123!']);
+        $this->actingAs($user);
+
+        $this->get(route('profile.edit'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('settings/profile'));
+        $this->get(route('password.edit'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('settings/password'));
+
+        $this->patch(route('profile.update'), [
+            'name' => 'Updated Account Name',
+            'email' => $user->email,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'name' => 'Updated Account Name',
+        ]);
+
+        $this->put(route('password.update'), [
+            'current_password' => 'CurrentPassword123!',
+            'password' => 'UpdatedPassword123!',
+            'password_confirmation' => 'UpdatedPassword123!',
+        ])->assertRedirect();
+
+        $this->assertTrue(password_verify('UpdatedPassword123!', $user->fresh()->password));
+    }
 }

@@ -26,10 +26,27 @@ class PetManagementTest extends TestCase
                 ->component('pets/create'));
     }
 
+    public function test_pet_directory_search_is_scoped_to_the_authenticated_owner(): void
+    {
+        $user = User::factory()->create();
+        $owner = PetOwner::create(['user_id' => $user->id, 'name' => $user->name, 'phone' => null]);
+        $owner->pets()->create(['name' => 'Mochi', 'species' => 'Dog']);
+        $otherOwner = PetOwner::create(['name' => 'Other Owner', 'phone' => null]);
+        $otherOwner->pets()->create(['name' => 'Mochi Stranger', 'species' => 'Cat']);
+
+        $this->actingAs($user)
+            ->get(route('pets.index', ['search' => 'Mochi']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('pets.data', 1)
+                ->where('pets.data.0.name', 'Mochi'));
+    }
+
     public function test_edit_pet_page_renders_with_pet_and_owner_options(): void
     {
-        $this->actingAs(User::factory()->create());
-        $owner = PetOwner::create(['name' => 'Jamie Rivera', 'phone' => '+639171234567']);
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $owner = PetOwner::create(['user_id' => $user->id, 'name' => 'Jamie Rivera', 'phone' => '+639171234567']);
         $pet = $owner->pets()->create([
             'name' => 'Mochi',
             'species' => 'Dog',
@@ -112,19 +129,43 @@ class PetManagementTest extends TestCase
         ]);
     }
 
-    public function test_pet_form_requires_an_owner_name(): void
+    public function test_pet_form_uses_the_authenticated_users_owner_record(): void
     {
-        $this->actingAs(User::factory()->create());
+        $user = User::factory()->create();
 
-        $this->post('/pets', [
+        $this->actingAs($user)->post('/pets', [
             'name' => 'Poppy',
             'species' => 'Cat',
-        ])->assertSessionHasErrors('owner_name');
+        ])->assertRedirect(route('pets.index'));
+
+        $this->assertDatabaseHas('pets', [
+            'owner_id' => PetOwner::where('user_id', $user->id)->value('id'),
+            'name' => 'Poppy',
+            'species' => 'Cat',
+        ]);
+    }
+
+    public function test_admin_can_register_a_pet_for_a_selected_owner(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $owner = PetOwner::create(['name' => 'Jamie Rivera', 'phone' => null]);
+
+        $this->actingAs($admin)->post(route('pets.store'), [
+            'owner_id' => $owner->id,
+            'name' => 'Mochi',
+            'species' => 'Dog',
+        ])->assertRedirect(route('pets.index'));
+
+        $this->assertDatabaseHas('pets', [
+            'owner_id' => $owner->id,
+            'name' => 'Mochi',
+            'species' => 'Dog',
+        ]);
     }
 
     public function test_pet_update_saves_changes_and_redirects_to_the_directory(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
         $owner = PetOwner::create(['name' => 'Jamie Rivera', 'phone' => '+639171234567']);
         $newOwner = PetOwner::create(['name' => 'Taylor Reed', 'phone' => null]);
         $pet = $owner->pets()->create([
@@ -147,5 +188,34 @@ class PetManagementTest extends TestCase
             'species' => 'Cat',
             'breed' => 'Tabby',
         ]);
+    }
+
+    public function test_only_admins_can_delete_pets(): void
+    {
+        $user = User::factory()->create();
+        $owner = PetOwner::create(['user_id' => $user->id, 'name' => $user->name, 'phone' => null]);
+        $pet = $owner->pets()->create(['name' => 'Mochi', 'species' => 'Dog']);
+
+        $this->actingAs($user)
+            ->delete(route('pets.destroy', $pet))
+            ->assertForbidden();
+
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin)
+            ->delete(route('pets.destroy', $pet))
+            ->assertRedirect(route('pets.index'));
+
+        $this->assertDatabaseMissing('pets', ['id' => $pet->id]);
+    }
+
+    public function test_users_cannot_access_another_owners_pet(): void
+    {
+        $user = User::factory()->create();
+        $owner = PetOwner::create(['name' => 'Other Owner', 'phone' => null]);
+        $pet = $owner->pets()->create(['name' => 'Mochi', 'species' => 'Dog']);
+
+        $this->actingAs($user)
+            ->get(route('pets.edit', $pet))
+            ->assertNotFound();
     }
 }

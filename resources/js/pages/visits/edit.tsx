@@ -5,9 +5,9 @@ import ClinicLayout from '@/layouts/clinic-layout';
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, ClipboardPlus } from 'lucide-react';
 
-interface Visit extends Omit<VisitFormValues, 'treatments_submitted'> {
+interface Visit extends Omit<VisitFormValues, 'treatments_submitted' | 'treatments'> {
     id: number;
-    treatments: { treatment_given: string; cost: string }[];
+    treatments: { treatment_given: string; description: string | null; cost: string }[];
 }
 
 export default function EditVisit({
@@ -27,6 +27,7 @@ export default function EditVisit({
         procedure_cost: String(visit.procedure_cost),
         treatments: visit.treatments.map((treatment) => ({
             treatment_given: treatment.treatment_given,
+            description: treatment.description ?? '',
             cost: String(treatment.cost),
         })),
         treatments_submitted: true,
