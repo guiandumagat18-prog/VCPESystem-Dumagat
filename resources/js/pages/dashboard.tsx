@@ -1,3 +1,4 @@
+import AccordionCard from '@/components/accordion-card';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -80,17 +81,18 @@ export default function Dashboard({ stats, recentVisits }: { stats: DashboardSta
                     ))}
                 </div>
 
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between gap-4">
-                        <div className="space-y-1">
-                            <CardTitle>Recent medical visits</CardTitle>
-                            <CardDescription>The latest five visits recorded in the system.</CardDescription>
-                        </div>
+                <AccordionCard
+                    title="Recent medical visits"
+                    icon={<ClipboardList className="size-4" aria-hidden="true" />}
+                    summary="The latest five visits recorded in the system."
+                    defaultOpen
+                >
+                    <div className="flex justify-end pb-3">
                         <Button variant="outline" size="sm" asChild>
                             <Link href={route('visits.index')}>View all</Link>
                         </Button>
-                    </CardHeader>
-                    <CardContent>
+                    </div>
+                    <div className="overflow-x-auto">
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -126,8 +128,8 @@ export default function Dashboard({ stats, recentVisits }: { stats: DashboardSta
                                 )}
                             </TableBody>
                         </Table>
-                    </CardContent>
-                </Card>
+                    </div>
+                </AccordionCard>
             </div>
         </ClinicLayout>
     );

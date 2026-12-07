@@ -1,6 +1,7 @@
+import AccordionCard from '@/components/accordion-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import ClinicLayout from '@/layouts/clinic-layout';
 import { Head, Link } from '@inertiajs/react';
@@ -138,51 +139,59 @@ export default function UserDashboard({ userName, pets, recentVisits }: Props) {
                     ) : (
                         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                             {pets.map((pet) => (
-                                <Card key={pet.id} className="transition-shadow hover:shadow-md">
-                                    <CardHeader className="pb-3">
-                                        <div className="flex items-start justify-between gap-2">
-                                            <div className="flex items-center gap-3">
-                                                <span className="text-3xl" aria-hidden="true">
-                                                    {speciesEmoji(pet.species)}
-                                                </span>
-                                                <div>
-                                                    <CardTitle className="text-lg">{pet.name}</CardTitle>
-                                                    <CardDescription className="capitalize">
-                                                        {pet.species}
-                                                        {pet.breed ? ` · ${pet.breed}` : ''}
-                                                    </CardDescription>
-                                                </div>
+                                <AccordionCard
+                                    key={pet.id}
+                                    title={pet.name}
+                                    icon={
+                                        <span className="text-xl" aria-hidden="true">
+                                            {speciesEmoji(pet.species)}
+                                        </span>
+                                    }
+                                    summary={
+                                        <span className="capitalize">
+                                            {pet.species}
+                                            {pet.breed ? ` · ${pet.breed}` : ''}
+                                        </span>
+                                    }
+                                >
+                                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                                        <dl className="grid flex-1 gap-4 sm:grid-cols-2">
+                                            <div>
+                                                <dt className="text-muted-foreground text-xs font-medium uppercase">Species</dt>
+                                                <dd className="mt-1 font-medium capitalize">{pet.species}</dd>
                                             </div>
-                                            <Button variant="ghost" size="sm" asChild>
-                                                <Link href={route('pets.edit', pet.id)}>Edit</Link>
-                                            </Button>
-                                        </div>
-                                    </CardHeader>
-                                </Card>
+                                            <div>
+                                                <dt className="text-muted-foreground text-xs font-medium uppercase">Breed</dt>
+                                                <dd className="mt-1 font-medium">{pet.breed ?? 'Not specified'}</dd>
+                                            </div>
+                                        </dl>
+                                        <Button variant="outline" size="sm" asChild>
+                                            <Link href={route('pets.edit', pet.id)}>Edit pet</Link>
+                                        </Button>
+                                    </div>
+                                </AccordionCard>
                             ))}
                         </div>
                     )}
                 </section>
 
                 {/* ── Recent Medical Visits ── */}
-                <section aria-labelledby="visits-heading">
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between gap-4">
-                            <div className="space-y-1">
-                                <CardTitle id="visits-heading" className="flex items-center gap-2">
-                                    <Stethoscope className="size-5" aria-hidden="true" />
-                                    Recent Medical Visits
-                                </CardTitle>
-                                <CardDescription>The latest health records across all your pets.</CardDescription>
-                            </div>
+                <section aria-label="Recent medical visits">
+                    <AccordionCard
+                        title="Recent Medical Visits"
+                        icon={<Stethoscope className="size-4" aria-hidden="true" />}
+                        summary="The latest health records across all your pets."
+                        defaultOpen
+                    >
+                        <div className="flex justify-end pb-3">
                             <Button variant="outline" size="sm" asChild>
                                 <Link href={route('visits.index')}>
                                     <ClipboardList className="size-4" aria-hidden="true" />
                                     View all
                                 </Link>
                             </Button>
-                        </CardHeader>
-                        <CardContent>
+                        </div>
+                        <div className="overflow-x-auto">
                             <Table>
                                 <TableHeader>
                                     <TableRow>
@@ -246,8 +255,8 @@ export default function UserDashboard({ userName, pets, recentVisits }: Props) {
                                     )}
                                 </TableBody>
                             </Table>
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </AccordionCard>
                 </section>
             </div>
         </ClinicLayout>

@@ -6,6 +6,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MedicalVisitController;
 use App\Http\Controllers\PetController;
 use App\Http\Controllers\UserDashboardController;
+use App\Http\Controllers\VeterinarianController;
 use Illuminate\Support\Facades\Route;
 
 // Public landing page — no auth required
@@ -22,6 +23,7 @@ Route::middleware('auth')->group(function () {
     })->name('dashboard');
 
     Route::resource('pets', PetController::class)->except(['show']);
+    Route::get('/veterinarians', [VeterinarianController::class, 'index'])->name('veterinarians.index');
     Route::get('/visits', [MedicalVisitController::class, 'index'])->name('visits.index');
     Route::get('/visits/{visit}', [MedicalVisitController::class, 'show'])->name('visits.show');
 });

@@ -1,10 +1,11 @@
 import { type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { ClipboardList, LayoutDashboard, LogOut, PawPrint, UserCircle } from 'lucide-react';
+import { ClipboardList, LayoutDashboard, LogOut, PawPrint, Stethoscope, UserCircle } from 'lucide-react';
 
 const navigation = [
     { label: 'Dashboard', href: () => route('dashboard'), matches: '/dashboard', icon: LayoutDashboard },
     { label: 'Pets', href: () => route('pets.index'), matches: '/pets', icon: PawPrint },
+    { label: 'Veterinarians', href: () => route('veterinarians.index'), matches: '/veterinarians', icon: Stethoscope },
     { label: 'Visit history', href: () => route('visits.index'), matches: '/visits', icon: ClipboardList },
 ];
 

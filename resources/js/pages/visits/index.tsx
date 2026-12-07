@@ -1,7 +1,7 @@
+import AccordionCard from '@/components/accordion-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import ClinicLayout from '@/layouts/clinic-layout';
 import { type SharedData } from '@/types';
@@ -79,13 +79,12 @@ export default function VisitsIndex({ visits, filters }: { visits: PaginatedVisi
                     )}
                 </div>
 
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Visit records</CardTitle>
-                        <CardDescription>
-                            {visits.total} {visits.total === 1 ? 'visit' : 'visits'} recorded
-                        </CardDescription>
-                    </CardHeader>
+                <AccordionCard
+                    title="Visit records"
+                    icon={<ClipboardList className="size-4" aria-hidden="true" />}
+                    summary={`${visits.total} ${visits.total === 1 ? 'visit' : 'visits'} recorded`}
+                    defaultOpen
+                >
                     <form method="get" action={route('visits.index')} className="grid gap-4 border-y px-6 py-4">
                         {isAdmin && (
                             <div className="relative">
@@ -144,7 +143,7 @@ export default function VisitsIndex({ visits, filters }: { visits: PaginatedVisi
                             </div>
                         </div>
                     </form>
-                    <CardContent>
+                    <div className="overflow-x-auto">
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -312,8 +311,8 @@ export default function VisitsIndex({ visits, filters }: { visits: PaginatedVisi
                                 )}
                             </div>
                         </div>
-                    </CardContent>
-                </Card>
+                    </div>
+                </AccordionCard>
             </div>
         </ClinicLayout>
     );

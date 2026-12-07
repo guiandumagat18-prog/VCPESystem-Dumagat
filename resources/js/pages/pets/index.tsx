@@ -1,12 +1,11 @@
+import AccordionCard from '@/components/accordion-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import ClinicLayout from '@/layouts/clinic-layout';
 import { type SharedData } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { CheckCircle2, ChevronLeft, ChevronRight, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, PawPrint, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 
 interface PetOwner {
     name: string;
@@ -86,41 +85,50 @@ export default function PetsIndex({ pets, filters }: { pets: PaginatedPets; filt
                         </div>
                     </form>
                     <CardContent>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Name</TableHead>
-                                    <TableHead>Species</TableHead>
-                                    <TableHead>Breed</TableHead>
-                                    <TableHead>Owner</TableHead>
-                                    <TableHead className="text-right">Actions</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {pets.data.length > 0 ? (
-                                    pets.data.map((pet) => (
-                                        <TableRow key={pet.id}>
-                                            <TableCell className="font-medium">{pet.name}</TableCell>
-                                            <TableCell>
-                                                <Badge variant="secondary">{pet.species}</Badge>
-                                            </TableCell>
-                                            <TableCell>{pet.breed || <span className="text-muted-foreground">Not specified</span>}</TableCell>
-                                            <TableCell>
-                                                <div>{pet.owner?.name ?? 'Unknown owner'}</div>
-                                                {pet.owner?.phone && <div className="text-muted-foreground text-xs">{pet.owner.phone}</div>}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                <Button variant="ghost" size="icon" asChild>
-                                                    <Link href={route('pets.edit', pet.id)} aria-label={`Edit ${pet.name}`}>
+                        {pets.data.length > 0 ? (
+                            <div className="space-y-3">
+                                {pets.data.map((pet) => (
+                                    <AccordionCard
+                                        key={pet.id}
+                                        title={pet.name}
+                                        icon={<PawPrint className="size-4" aria-hidden="true" />}
+                                        summary={
+                                            <span className="flex items-center justify-end gap-2">
+                                                <span className="bg-secondary text-secondary-foreground rounded-full px-2.5 py-0.5 text-xs font-medium">
+                                                    {pet.species}
+                                                </span>
+                                                {pet.breed && <span className="hidden sm:inline">{pet.breed}</span>}
+                                            </span>
+                                        }
+                                    >
+                                        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+                                            <dl className="grid flex-1 gap-4 sm:grid-cols-3">
+                                                <div>
+                                                    <dt className="text-muted-foreground text-xs font-medium uppercase">Species</dt>
+                                                    <dd className="mt-1 font-medium">{pet.species}</dd>
+                                                </div>
+                                                <div>
+                                                    <dt className="text-muted-foreground text-xs font-medium uppercase">Breed</dt>
+                                                    <dd className="mt-1 font-medium">{pet.breed || 'Not specified'}</dd>
+                                                </div>
+                                                <div>
+                                                    <dt className="text-muted-foreground text-xs font-medium uppercase">Owner</dt>
+                                                    <dd className="mt-1 font-medium">{pet.owner?.name ?? 'Unknown owner'}</dd>
+                                                    {pet.owner?.phone && <dd className="text-muted-foreground text-sm">{pet.owner.phone}</dd>}
+                                                </div>
+                                            </dl>
+                                            <div className="flex items-center gap-2 sm:justify-end">
+                                                <Button variant="outline" size="sm" asChild>
+                                                    <Link href={route('pets.edit', pet.id)}>
                                                         <Pencil aria-hidden="true" />
+                                                        Edit
                                                     </Link>
                                                 </Button>
                                                 {isAdmin && (
                                                     <Button
                                                         type="button"
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        aria-label={`Delete ${pet.name}`}
+                                                        variant="outline"
+                                                        size="sm"
                                                         onClick={() =>
                                                             router.delete(route('pets.destroy', pet.id), {
                                                                 onBefore: () =>
@@ -131,20 +139,17 @@ export default function PetsIndex({ pets, filters }: { pets: PaginatedPets; filt
                                                         }
                                                     >
                                                         <Trash2 aria-hidden="true" />
+                                                        Delete
                                                     </Button>
                                                 )}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))
-                                ) : (
-                                    <TableRow>
-                                        <TableCell colSpan={5} className="text-muted-foreground h-24 text-center">
-                                            No pets have been added yet.
-                                        </TableCell>
-                                    </TableRow>
-                                )}
-                            </TableBody>
-                        </Table>
+                                            </div>
+                                        </div>
+                                    </AccordionCard>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="text-muted-foreground py-10 text-center">No pets have been added yet.</p>
+                        )}
 
                         <div className="mt-4 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
                             <p className="text-muted-foreground text-sm">

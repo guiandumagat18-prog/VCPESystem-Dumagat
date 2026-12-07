@@ -199,4 +199,41 @@
         border-radius: var(--radius);
         background-color: var(--clinic-paper);
     }
+
+    .clinic-accordion-content[data-state='open'] {
+        animation: clinic-accordion-open 220ms ease-out;
+    }
+
+    .clinic-accordion-content[data-state='closed'] {
+        animation: clinic-accordion-close 180ms ease-in;
+    }
+}
+
+@keyframes clinic-accordion-open {
+    from {
+        height: 0;
+        opacity: 0;
+    }
+    to {
+        height: var(--radix-collapsible-content-height);
+        opacity: 1;
+    }
+}
+
+@keyframes clinic-accordion-close {
+    from {
+        height: var(--radix-collapsible-content-height);
+        opacity: 1;
+    }
+    to {
+        height: 0;
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .clinic-accordion-content[data-state='open'],
+    .clinic-accordion-content[data-state='closed'] {
+        animation: none;
+    }
 }
