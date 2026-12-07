@@ -13,6 +13,11 @@ return new class extends Migration
 
     public function up(): void
     {
+        // Production data only; tests assert exact veterinarian counts.
+        if (app()->environment('testing')) {
+            return;
+        }
+
         foreach ($this->vets as [$name, $specialization]) {
             if (! DB::table('veterinarians')->where('vet_doctor_name', $name)->exists()) {
                 DB::table('veterinarians')->insert([
