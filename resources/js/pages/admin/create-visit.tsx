@@ -248,6 +248,7 @@ export default function AdminCreateVisit({ owners, veterinarians }: Props) {
                                         value={data.examination_date}
                                         onChange={(e) => setData('examination_date', e.target.value)}
                                         aria-invalid={Boolean(errors.examination_date)}
+                                        max={today()}
                                         required
                                     />
                                     <InputError message={errors.examination_date} />

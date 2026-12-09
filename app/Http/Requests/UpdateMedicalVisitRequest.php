@@ -16,7 +16,7 @@ class UpdateMedicalVisitRequest extends FormRequest
         return [
             'pet_id' => ['sometimes', 'exists:pets,id'],
             'veterinarian_id' => ['sometimes', 'exists:veterinarians,id'],
-            'examination_date' => ['sometimes', 'date'],
+            'examination_date' => ['sometimes', 'date', 'date_format:Y-m-d', 'before_or_equal:today'],
             'diagnosis' => ['sometimes', 'string', 'min:5'],
             'procedure_cost' => ['sometimes', 'required', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
             'treatments_submitted' => ['sometimes', 'boolean'],
@@ -30,6 +30,8 @@ class UpdateMedicalVisitRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'examination_date.date_format' => 'The examination date must use a valid date format.',
+            'examination_date.before_or_equal' => 'The examination date cannot be in the future.',
             'diagnosis.min' => 'Diagnosis notes must be at least 5 characters.',
         ];
     }

@@ -40,6 +40,25 @@ class MedicalVisitBusinessRulesTest extends TestCase // <-- MUST match the file 
         ]);
     }
 
+    public function test_visit_rejects_a_future_examination_date(): void
+    {
+        $pet = $this->setupPet();
+        $vet = Veterinarian::create(['vet_doctor_name' => 'Dr. A']);
+
+        $response = $this->post(route('admin.visits.store'), [
+            'pet_id' => $pet->id,
+            'veterinarian_id' => $vet->id,
+            'examination_date' => '2099-12-31',
+            'diagnosis' => 'Routine checkup',
+            'procedure_cost' => 100,
+        ]);
+
+        $response->assertSessionHasErrors([
+            'examination_date' => 'The examination date cannot be in the future.',
+        ]);
+        $this->assertDatabaseCount('medical_visits', 0);
+    }
+
     public function test_visit_requires_diagnosis(): void
     {
         $pet = $this->setupPet();

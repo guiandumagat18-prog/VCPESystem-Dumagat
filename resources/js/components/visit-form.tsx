@@ -182,6 +182,7 @@ export default function VisitForm({ pets, veterinarians, initialValues, visitId 
                         value={data.examination_date}
                         onChange={(event) => setData('examination_date', event.target.value)}
                         aria-invalid={Boolean(errors.examination_date)}
+                        max={today()}
                         required
                     />
                     <InputError message={errors.examination_date} />
